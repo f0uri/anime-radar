@@ -48,6 +48,10 @@ interface AnimeDao {
     @Query("SELECT * FROM anime WHERE id IN (SELECT animeId FROM watch_status WHERE isFavorite = 1) ORDER BY titleRomaji ASC")
     fun getFavorites(): Flow<List<AnimeEntity>>
 
+    @Transaction
+    @Query("SELECT * FROM anime WHERE id IN (SELECT animeId FROM watch_status) ORDER BY titleRomaji ASC")
+    fun getFollowed(): Flow<List<AnimeEntity>>
+
     @Query("SELECT COUNT(*) FROM anime WHERE id IN (SELECT animeId FROM watch_status)")
     fun getFollowedCount(): Flow<Int>
 }
