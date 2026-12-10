@@ -50,7 +50,6 @@ import kotlin.math.roundToInt
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import coil3.transform.RoundedCornersTransformation
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
@@ -224,7 +223,6 @@ fun NaghmaImageCard(
             model = ImageRequest.Builder(LocalContext.current)
                 .data(imageUrl)
                 .crossfade(true)
-                .transformations(RoundedCornersTransformation(30.dp))
                 .build(),
             contentDescription = title,
             contentScale = ContentScale.Crop,
@@ -257,7 +255,7 @@ fun NaghmaSwitch(
             disabledUncheckedThumbColor = colors.mute.copy(alpha = 0.38f),
             disabledUncheckedTrackColor = colors.fill.copy(alpha = 0.12f)
         ),
-        thumbContent = { state ->
+        thumbContent = {
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier
                     .size(27.dp)
@@ -370,7 +368,7 @@ fun NaghmaFloatingTabBar(
                                     modifier = Modifier.size(24.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    tab.icon(tint = if (isSelected) colors.acc else colors.mute)
+                                    tab.icon(if (isSelected) colors.acc else colors.mute)
                                 }
                                 Text(
                                     text = tab.label,
