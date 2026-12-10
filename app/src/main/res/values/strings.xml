@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sukun</string>
+    
+    <!-- Home Screen -->
+    <string name="greeting_morning">صباح الخير</string>
+    <string name="greeting_afternoon">مساء الخير</string>
+    <string name="greeting_evening">مساء الخير</string>
+    <string name="followed_anime_count">أنميات تتابعها: %1$d</string>
+    <string name="todays_new_episodes">حلقات اليوم الجديدة</string>
+    <string name="upcoming_episodes">الحلقات القادمة</string>
+    <string name="latest_notifications">أحدث الإشعارات</string>
+    <string name="favorites">المفضلة</string>
+    <string name="no_episodes_today">لا توجد حلقات جديدة اليوم</string>
+    <string name="no_upcoming_episodes">لا توجد حلقات قادمة</string>
+    <string name="no_notifications">لا توجد إشعارات</string>
+    <string name="view_all">عرض الكل</string>
+    
+    <!-- My Anime Library -->
+    <string name="my_anime">أنمياتي</string>
+    <string name="watching">أشاهد الآن</string>
+    <string name="completed">مكتمل</string>
+    <string name="on_hold">متوقف مؤقتاً</string>
+    <string name="plan_to_watch">أخطط للمشاهدة</string>
+    <string name="filter_all">الكل</string>
+    <string name="current_season">الموسم الحالي</string>
+    <string name="latest_episode">أحدث حلقة</string>
+    <string name="next_episode">الحلقة القادمة</string>
+    <string name="status">الحالة</string>
+    <string name="add_to_watchlist">أضف إلى قائمة المشاهدة</string>
+    <string name="remove_from_watchlist">أزل من قائمة المشاهدة</string>
+    
+    <!-- Schedule -->
+    <string name="schedule">الجدول الأسبوعي</string>
+    <string name="previous_week">الأسبوع السابق</string>
+    <string name="next_week">الأسبوع القادم</string>
+    <string name="today">اليوم</string>
+    <string name="episode_number">حلقة %1$d</string>
+    <string name="no_episodes_this_day">لا توجد حلقات هذا اليوم</string>
+    
+    <!-- Anime Details -->
+    <string name="japanese_name">الاسم الياباني</string>
+    <string name="english_name">الاسم الإنجليزي</string>
+    <string name="description">الوصف</string>
+    <string name="seasons">المواسم</string>
+    <string name="total_episodes">إجمالي الحلقات</string>
+    <string name="airing_date">تاريخ العرض</string>
+    <string name="next_episode_time">وقت الحلقة القادمة</string>
+    <string name="previous_episodes">الحلقات السابقة</string>
+    <string name="expected">متوقع</string>
+    <string name="confirmed">مؤكد</string>
+    <string name="aired">تم العرض</string>
+    
+    <!-- Notifications -->
+    <string name="notifications">الإشعارات</string>
+    <string name="notification_history">سجل الإشعارات</string>
+    <string name="clear_all">مسح الكل</string>
+    <string name="no_notifications_yet">لا توجد إشعارات بعد</string>
+    <string name="episode_released">تم إصدار الحلقة %1$d من %2$s</string>
+    <string name="episode_expected">الحلقة %1$d من %2$s متوقعة قريباً</string>
+    
+    <!-- Settings -->
+    <string name="settings">الإعدادات</string>
+    <string name="notifications_enabled">تفعيل الإشعارات</string>
+    <string name="reminder_time">وقت التذكير</string>
+    <string name="auto_update">تحديث تلقائي</string>
+    <string name="language">اللغة</string>
+    <string name="dark_mode">الوضع الداكن</string>
+    <string name="timezone">المنطقة الزمنية</string>
+    <string name="japan_timezone">اليابان (آسيا/طوكيو)</string>
+    <string name="morocco_timezone">المغرب (أفريقيا/الدار البيضاء)</string>
+    <string name="check_for_updates">التحقق من التحديثات</string>
+    <string name="current_version">الإصدار الحالي: %1$s</string>
+    <string name="no_update_available">لا يوجد تحديث متاح، أنت على أحدث إصدار</string>
+    <string name="update_available">يتوفر تحديث جديد: %1$s</string>
+    <string name="update_notes">ملاحظات التحديث</string>
+    <string name="install_update">تثبيت التحديث</string>
+    <string name="downloading_update">جاري تحميل التحديث...</string>
+    <string name="install_update_failed">فشل تثبيت التحديث</string>
+    <string name="open_settings">فتح الإعدادات</string>
+    
+    <!-- General -->
+    <string name="loading">جاري التحميل...</string>
+    <string name="error">حدث خطأ</string>
+    <string name="retry">إعادة المحاولة</string>
+    <string name="ok">موافق</string>
+    <string name="cancel">إلغاء</string>
+    <string name="save">حفظ</string>
+    <string name="delete">حذف</string>
+    <string name="edit">تعديل</string>
+    <string name="search">بحث</string>
+    <string name="sort">ترتيب</string>
+    <string name="filter">تصفية</string>
+</resources>
