@@ -105,6 +105,9 @@ dependencies {
     // Serialization
     implementation(libs.kotlinx.serialization.json)
 
+    // ML Kit on-device translation (English -> Arabic, no API key)
+    implementation("com.google.mlkit:translate:17.0.3")
+
     // Navigation
     implementation(libs.navigation.compose)
 
