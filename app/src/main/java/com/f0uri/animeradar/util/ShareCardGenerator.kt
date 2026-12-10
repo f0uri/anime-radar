@@ -17,7 +17,7 @@ import android.text.TextPaint
 import android.text.TextUtils
 import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
-import coil3.SuccessResult
+import coil3.request.SuccessResult
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
