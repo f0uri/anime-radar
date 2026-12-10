@@ -26,7 +26,7 @@ android {
         // arm64 to drop the other three ABIs (~46 MB). No other dependency
         // bundles native libs, so this is a no-op for them.
         ndk {
-            abiFilters("arm64-v8a")
+            abiFilters += "arm64-v8a"
         }
     }
 
