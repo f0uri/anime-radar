@@ -32,7 +32,96 @@ class AnimeRepository(
     private val episodeDao = database.episodeDao()
     private val notificationDao = database.notificationDao()
 
-    // Home Screen Data
+    // Followed (Following tab) — Room is the followed store
+    fun getFollowedAnime(): Flow<List<AnimeEntity>> = animeDao.getFollowed()
+
+    /** Follow/unfollow one anime. Returns true when it is followed afterwards. */
+    suspend fun toggleFollow(anime: AnimeEntity): Boolean {
+        val existing = watchStatusDao.getByAnimeId(anime.id).first()
+        return if (existing != null) {
+            watchStatusDao.deleteByAnimeId(anime.id)
+            false
+        } else {
+            animeDao.insert(anime)
+            watchStatusDao.insert(
+                WatchStatusEntity(
+                    animeId = anime.id,
+                    status = com.f0uri.animeradar.data.db.WatchStatus.PLAN_TO_WATCH,
+                    currentEpisode = 0,
+                    currentSeason = 1,
+                    isFavorite = false,
+                    addedAt = System.currentTimeMillis(),
+                    updatedAt = System.currentTimeMillis()
+                )
+            )
+            true
+        }
+    }
+
+    // Home Screen Data (network, Claude design)
+    suspend fun getHomeAiringTrending(): Result<List<AnimeEntity>> =
+        anilistClient.getAiringTrending()
+
+    suspend fun getHomeUpcoming(): Result<List<AnimeEntity>> =
+        anilistClient.getUpcoming()
+
+    suspend fun getHomeTopScored(): Result<List<AnimeEntity>> =
+        anilistClient.getTopScored()
+
+    suspend fun getHomeOldAnime(): Result<List<AnimeEntity>> =
+        anilistClient.getOldAnime()
+
+    suspend fun searchNetwork(query: String): Result<List<AnimeEntity>> =
+        anilistClient.searchNetwork(query)
+
+    suspend fun getDaySchedule(fromSec: Long, toSec: Long, page: Int): Result<com.f0uri.animeradar.data.api.DayScheduleResult> =
+        anilistClient.getDaySchedule(fromSec, toSec, page)
+
+    /** Fetches one anime from the network and caches it in Room. */
+    suspend fun fetchAnimeById(animeId: Int): Result<AnimeEntity?> {
+        val result = anilistClient.getAnimeById(animeId).first()
+        result.onSuccess { anime -> anime?.let { animeDao.insert(it) } }
+        return result
+    }
+
+    /** Rich details (trailer, characters, relations, similar) for one anime. */
+    suspend fun getMediaDetails(animeId: Int): Result<com.f0uri.animeradar.data.api.MediaRichDetails> =
+        anilistClient.getMediaDetails(animeId)
+
+    /** Advanced filter: genre + season + year, or studio (Studio query). */
+    suspend fun filterAnime(
+        genres: List<String>,
+        season: String?,
+        seasonYear: Int?,
+        studio: String?
+    ): Result<List<AnimeEntity>> {
+        return if (!studio.isNullOrBlank()) {
+            anilistClient.searchByStudio(studio.trim())
+        } else {
+            anilistClient.filterAnime(genres, season, seasonYear)
+        }
+    }
+
+    /** Random pick from the popular pages, for "ماذا أشاهد؟". */
+    suspend fun getSurpriseAnime(): Result<AnimeEntity?> {
+        val page = (1..5).random()
+        return anilistClient.getTrendingPage(page).mapCatching { list ->
+            list.randomOrNull() ?: throw Exception("لا توجد نتائج")
+        }
+    }
+
+    /** Refreshes the next-episode data of every followed anime from the network. */
+    suspend fun refreshFollowedAnime() {
+        val followedIds = watchStatusDao.getAll().first().map { it.animeId }
+        for (id in followedIds) {
+            try {
+                fetchAnimeById(id)
+            } catch (e: Exception) {
+                // Keep the cached copy on failure
+            }
+        }
+    }
+
     fun getFollowedAnimeCount(): Flow<Int> = animeDao.getFollowedCount()
 
     fun getTodaysEpisodes(timezone: String): Flow<List<AnimeEntity>> {
