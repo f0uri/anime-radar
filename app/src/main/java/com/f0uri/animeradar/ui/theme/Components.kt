@@ -1,17 +1,22 @@
 package com.f0uri.animeradar.ui.theme
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateIntOffsetAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.minHeight
-import androidx.compose.foundation.layout.minWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.height
@@ -22,31 +27,36 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.composed
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.ProvideModifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextAlign
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import coil3.transform.RoundedCornersTransformation
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun NaghmaCard(
     modifier: Modifier = Modifier,
-    elevation: Float = 0f,
+    elevation: Dp = 0.dp,
     content: @Composable () -> Unit
 ) {
     val colors = naghmaColors()
@@ -56,7 +66,7 @@ fun NaghmaCard(
             .clip(RoundedCornerShape(22.dp)),
         color = colors.card,
         shadowElevation = elevation,
-        tonalElevation = 0f
+        tonalElevation = 0.dp
     ) {
         content()
     }
@@ -90,7 +100,7 @@ fun NaghmaRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .minHeight(54.dp)
+                .heightIn(min = 54.dp)
                 .padding(horizontal = 16.dp, vertical = 10.dp)
                 .then(if (onClick != null) Modifier
                     .fillMaxWidth()
@@ -100,14 +110,14 @@ fun NaghmaRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f).minWidth(0.dp)) {
+            Column(modifier = Modifier.weight(1f).widthIn(min = 0.dp)) {
                 Text(
                     text = title,
                     style = androidx.compose.material3.Typography().titleLarge,
                     color = colors.ink,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
-                    overflow = androidx.compose.ui.text.overflow.TextOverflow.Ellipsis
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
                 subtitle?.let {
                     Text(
@@ -116,7 +126,7 @@ fun NaghmaRow(
                         color = colors.mute,
                         fontSize = 14.sp,
                         maxLines = 1,
-                        overflow = androidx.compose.ui.text.overflow.TextOverflow.Ellipsis
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 }
             }
@@ -165,7 +175,7 @@ fun NaghmaButton(
         shape = RoundedCornerShape(999.dp),
         color = if (enabled) colors.acc else colors.fill,
         shadowElevation = if (enabled) 8.dp else 0.dp,
-        onClick = if (enabled) onClick else null
+        onClick = { if (enabled) onClick() }
     ) {
         Row(
             modifier = Modifier
@@ -295,54 +305,82 @@ fun NaghmaFloatingTabBar(
     tabs: List<TabItem>
 ) {
     val colors = naghmaColors()
-    
-    Surface(
+    val density = LocalDensity.current
+
+    // Floating glass pill bar (HTML .bar) with a sliding fill thumb (HTML .th2).
+    // In RTL the first tab is at the right (inline-start), so the thumb starts
+    // there and slides left by one thumb width per tab, like translateX(-i*100%).
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 18.dp)
-            .height(68.dp),
-        shape = RoundedCornerShape(999.dp),
-        color = colors.mat.copy(alpha = 0.45f),
-        shadowElevation = 8.dp,
-        tonalElevation = 0f
+            .height(68.dp)
     ) {
-        Row(
+        val thumbWidth = (maxWidth - 10.dp) / tabs.size
+        val thumbWidthPx = with(density) { thumbWidth.toPx() }
+        val thumbOffset by animateIntOffsetAsState(
+            targetValue = IntOffset((-selectedIndex * thumbWidthPx).roundToInt(), 0),
+            animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.7f),
+            label = "tabThumb"
+        )
+
+        Surface(
             modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+            shape = RoundedCornerShape(999.dp),
+            color = colors.mat.copy(alpha = 0.45f),
+            shadowElevation = 8.dp,
+            tonalElevation = 0.dp
         ) {
-            tabs.forEachIndexed { index, tab ->
-                val isSelected = index == selectedIndex
-                val tabWidth = (100f / tabs.size) / 100f
-                
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(5.dp)
+            ) {
                 Box(
                     modifier = Modifier
-                        .weight(1f)
+                        .align(Alignment.TopStart)
+                        .offset { thumbOffset }
+                        .width(thumbWidth)
                         .fillMaxHeight()
-                        .tapClickable { onTabSelected(index) }
-                        .background(if (isSelected) colors.fill else Color.Transparent, RoundedCornerShape(999.dp)),
-                    contentAlignment = Alignment.Center
+                        .background(colors.fill, RoundedCornerShape(999.dp))
+                )
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .padding(horizontal = 8.dp)
-                            .wrapContentSize(Alignment.Center),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        androidx.compose.foundation.layout.Box(
-                            modifier = Modifier.size(24.dp),
+                    tabs.forEachIndexed { index, tab ->
+                        val isSelected = index == selectedIndex
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .tapClickable { onTabSelected(index) },
                             contentAlignment = Alignment.Center
                         ) {
-                            tab.icon(tint = if (isSelected) colors.acc else colors.mute)
+                            Row(
+                                modifier = Modifier
+                                    .padding(horizontal = 8.dp)
+                                    .wrapContentSize(Alignment.Center),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                androidx.compose.foundation.layout.Box(
+                                    modifier = Modifier.size(24.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    tab.icon(tint = if (isSelected) colors.acc else colors.mute)
+                                }
+                                Text(
+                                    text = tab.label,
+                                    style = androidx.compose.material3.Typography().labelSmall,
+                                    color = if (isSelected) colors.acc else colors.mute,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 11.sp
+                                )
+                            }
                         }
-                        Text(
-                            text = tab.label,
-                            style = androidx.compose.material3.Typography().labelSmall,
-                            color = if (isSelected) colors.acc else colors.mute,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 11.sp
-                        )
                     }
                 }
             }
@@ -441,15 +479,14 @@ fun NaghmaLoading(
  * Clickable that plays the tap sound (when enabled in Settings) before running onClick.
  * Use this instead of Modifier.clickable everywhere in the app.
  */
-@Suppress("DEPRECATION")
-fun Modifier.tapClickable(onClick: (() -> Unit)? = null): Modifier = composed {
+@Composable
+fun Modifier.tapClickable(onClick: (() -> Unit)? = null): Modifier {
     val context = LocalContext.current
     if (onClick == null) {
-        this
-    } else {
-        clickable {
-            com.f0uri.animeradar.util.TapSound.play(context)
-            onClick()
-        }
+        return this
+    }
+    return clickable {
+        com.f0uri.animeradar.util.TapSound.play(context)
+        onClick()
     }
 }
