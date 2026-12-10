@@ -5,7 +5,6 @@ import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.ImageLoader
 import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
 
 class AnimeRadarApplication : Application() {
 
@@ -15,10 +14,10 @@ class AnimeRadarApplication : Application() {
         // Preload the tap sound so the first tap already plays it
         com.f0uri.animeradar.util.TapSound.preload(this)
 
-        // Initialize Coil with OkHttp
-        val okHttpClient = OkHttpClient.Builder()
-            .addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BODY })
-            .build()
+        // Initialize Coil with OkHttp (no logging interceptor: it logged full
+        // response bodies even in release builds, and logging-interceptor is
+        // debugImplementation-only so it must not be referenced here)
+        val okHttpClient = OkHttpClient.Builder().build()
 
         SingletonImageLoader.setSafe {
             ImageLoader.Builder(it)
