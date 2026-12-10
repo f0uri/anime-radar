@@ -10,6 +10,7 @@ import com.f0uri.animeradar.data.api.AniListApiClient
 import com.f0uri.animeradar.data.api.JikanApiClient
 import com.f0uri.animeradar.data.db.AnimeDatabase
 import com.f0uri.animeradar.data.repository.AnimeRepository
+import com.f0uri.animeradar.notification.AlarmScheduler
 import com.f0uri.animeradar.notification.NotificationManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +45,21 @@ class SyncWorker(
             val watchStatuses = repository.getAllWatchStatuses().first()
             watchStatuses.forEach { status ->
                 repository.syncAnimeDetails(status.animeId)
+            }
+
+            // Re-schedule the exact alarms from the refreshed next-episode data,
+            // so notifications keep arriving even when the app stays closed.
+            try {
+                AlarmScheduler.scheduleAllFromDb(applicationContext)
+            } catch (e: Exception) {
+            }
+            try {
+                MorningSummaryWorker.schedule(applicationContext)
+            } catch (e: Exception) {
+            }
+            try {
+                com.f0uri.animeradar.widget.TodayWidgetProvider.updateAll(applicationContext)
+            } catch (e: Exception) {
             }
             
             // Sync weekly schedule
