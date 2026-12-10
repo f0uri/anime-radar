@@ -1,11 +1,6 @@
 package com.f0uri.animeradar.ui.settings
 
-import com.f0uri.animeradar.ui.theme.tapClickable
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,36 +11,44 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.f0uri.animeradar.ui.theme.NaghmaCard
-import com.f0uri.animeradar.ui.theme.NaghmaRow
-import com.f0uri.animeradar.ui.theme.NaghmaSwitch
+import com.f0uri.animeradar.ui.components.IosChip
+import com.f0uri.animeradar.ui.components.IosRow
+import com.f0uri.animeradar.ui.components.IosSectionHeader
+import com.f0uri.animeradar.ui.components.IosSwitch
+import com.f0uri.animeradar.ui.components.glassyPress
+import com.f0uri.animeradar.ui.theme.IosColors
+import com.f0uri.animeradar.ui.theme.IosFonts
 import com.f0uri.animeradar.ui.theme.naghmaColors
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -66,10 +69,9 @@ fun SettingsScreen(
     val language by viewModel.language.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
     val currentVersion by viewModel.currentVersion.collectAsState()
-    
+
     val colors = naghmaColors()
-    val context = LocalContext.current
-    
+
     var showTimezoneDialog by remember { mutableStateOf(false) }
     var showOffsetDialog by remember { mutableStateOf(false) }
     var showReminderDialog by remember { mutableStateOf(false) }
@@ -96,329 +98,173 @@ fun SettingsScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(bottom = 100.dp)
+            .padding(top = 34.dp, bottom = 100.dp)
     ) {
-        // Title - 34sp
+        // Title - 34sp SemiBold (reference SettingsScreen)
         Text(
             text = "الإعدادات",
             style = MaterialTheme.typography.displayLarge,
-            color = colors.ink,
-            fontWeight = FontWeight.Bold,
-            fontSize = 34.sp,
-            modifier = Modifier.padding(top = 34.dp, bottom = 16.dp)
+            color = MaterialTheme.colorScheme.onSurface
         )
+        Spacer(modifier = Modifier.height(16.dp))
 
-        // Update card (persistent when update available) - matches Naghma .upd design
+        // Green banner (permanent while an update exists) with an install
+        // button — installs from inside the app, no trip to Downloads.
         if (showUpdateCard && updateInfo != null) {
             val update = updateInfo!!
-            Surface(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                shape = RoundedCornerShape(22.dp),
-                color = colors.on, // Green #34C759 as in Naghma
-                shadowElevation = 8.dp
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(IosColors.On)
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Filled.Download,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "يتوفر تحديث جديد: ${update.version}",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
-                        )
-                        
-                        update.notes?.let { notes ->
-                            Text(
-                                text = notes,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.92f),
-                                fontSize = 13.sp,
-                                maxLines = 2
-                            )
-                        }
-                    }
-                    
-                    // Install button - persistent as per Naghma pattern
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
+                Icon(
+                    imageVector = Icons.Filled.Download,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "يتوفر تحديث ${update.version}",
                         color = Color.White,
-                        modifier = Modifier.tapClickable {
-                            viewModel.installUpdate(update.downloadUrl)
-                        }
-                    ) {
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = IosFonts
+                    )
+                    update.notes?.let { notes ->
                         Text(
-                            text = "تثبيت",
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color(0xFF1A7F37), // Darker green as in Naghma
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
+                            text = notes,
+                            color = Color.White.copy(alpha = 0.92f),
+                            fontSize = 13.sp,
+                            fontFamily = IosFonts,
+                            maxLines = 2
                         )
-                    }
+                    } ?: Text(
+                        text = "اضغط تثبيت باش يتبت من داخل التطبيق.",
+                        color = Color.White.copy(alpha = 0.92f),
+                        fontSize = 13.sp,
+                        fontFamily = IosFonts
+                    )
                 }
+                IosChip(
+                    text = "تثبيت",
+                    selected = false,
+                    onClick = { viewModel.installUpdate(update.downloadUrl) }
+                )
             }
+            Spacer(modifier = Modifier.height(16.dp))
         }
 
-        // App Update Section - matches Naghma settings update row
-        Text(
-            text = "تحديث التطبيق",
-            style = MaterialTheme.typography.titleMedium,
-            color = colors.mute,
-            fontSize = 13.sp,
-            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp, start = 16.dp)
-        )
-        
-        NaghmaCard(
-            modifier = Modifier.fillMaxWidth()
+        // ===== Update group =====
+        IosSectionHeader("تحديث التطبيق")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(MaterialTheme.colorScheme.surface)
         ) {
-            Column {
-                // Current version + Check button
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "تحديث التطبيق",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = colors.ink,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = getUpdateStatusText(updateState, currentVersion),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.mute,
-                            fontSize = 14.sp
-                        )
-                    }
-                    
-                    // Check update button - similar to Naghma .chip
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = colors.fill,
-                        modifier = Modifier.tapClickable { viewModel.checkForUpdates() }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Filled.Refresh,
-                                contentDescription = null,
-                                tint = colors.acc,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = if (updateState is SettingsViewModel.UpdateState.Checking) "جارٍ التحقق..." else "تحقق من التحديث",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.acc,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 14.sp
-                            )
-                        }
-                    }
+            IosRow(
+                label = "تحديث التطبيق",
+                subLabel = getUpdateStatusText(updateState, currentVersion),
+                trailing = {
+                    IosChip(
+                        text = if (updateState is SettingsViewModel.UpdateState.Checking)
+                            "جارٍ التحقق…" else "تحقق من التحديث",
+                        selected = false,
+                        onClick = { viewModel.checkForUpdates() }
+                    )
                 }
-                
-                // Update status messages
-                when (val state = updateState) {
-                    is SettingsViewModel.UpdateState.NoUpdate -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Filled.Check,
-                                contentDescription = null,
-                                tint = colors.on,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "أنت على أحدث إصدار",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.on,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                    is SettingsViewModel.UpdateState.Error -> {
-                        Text(
-                            text = state.message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.acc,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
-                    }
-                    is SettingsViewModel.UpdateState.Downloading -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            androidx.compose.material3.CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                color = colors.acc,
-                                strokeWidth = 2.dp
-                            )
-                            Text(
-                                text = "جاري تحميل التحديث...",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.ink
-                            )
-                        }
-                    }
-                    is SettingsViewModel.UpdateState.Installing -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            androidx.compose.material3.CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                color = colors.acc,
-                                strokeWidth = 2.dp
-                            )
-                            Text(
-                                text = "جاري تثبيت التحديث...",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.ink
-                            )
-                        }
-                    }
-                    else -> {}
-                }
-            }
+            )
+            // Result / progress of the check: "أنت على أحدث إصدار",
+            // checking, downloading, installing or the failure reason.
+            UpdateStatusBlock(state = updateState)
         }
 
-        // Notifications Settings
-        Text(
-            text = "الإشعارات",
-            style = MaterialTheme.typography.titleMedium,
-            color = colors.mute,
-            fontSize = 13.sp,
-            modifier = Modifier.padding(top = 24.dp, bottom = 8.dp, start = 16.dp)
-        )
-        
-        NaghmaCard(
-            modifier = Modifier.fillMaxWidth()
+        // ===== Notifications group =====
+        IosSectionHeader("الإشعارات")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(MaterialTheme.colorScheme.surface)
         ) {
-            Column {
-                NaghmaRow(
-                    title = "تفعيل الإشعارات",
-                    subtitle = "إشعار عند صدور حلقة جديدة",
-                    onClick = null,
-                    showChevron = false,
-                    isFirst = true
-                ) {
-                    NaghmaSwitch(
+            IosRow(
+                label = "تفعيل الإشعارات",
+                subLabel = "إشعار عند صدور حلقة جديدة",
+                trailing = {
+                    IosSwitch(
                         checked = notificationsEnabled,
                         onCheckedChange = { viewModel.setNotificationsEnabled(it) }
                     )
                 }
-                
-                NaghmaRow(
-                    title = "وقت التنبيه",
-                    subtitle = "متى يصلك إشعار الحلقة الجديدة",
-                    value = com.f0uri.animeradar.notification.notificationOffsetLabel(notificationOffsetMinutes),
-                    onClick = { showOffsetDialog = true },
-                    isFirst = false
-                )
-
-                NaghmaRow(
-                    title = "الملخص الصباحي",
-                    subtitle = "ملخص بحلقات اليوم كل صباح 08:00",
-                    onClick = null,
-                    showChevron = false,
-                    isFirst = false
-                ) {
-                    NaghmaSwitch(
+            )
+            IosRow(
+                label = "وقت التنبيه",
+                subLabel = com.f0uri.animeradar.notification.notificationOffsetLabel(
+                    notificationOffsetMinutes
+                ),
+                showDivider = true,
+                onClick = { showOffsetDialog = true }
+            )
+            IosRow(
+                label = "الملخص الصباحي",
+                subLabel = "ملخص بحلقات اليوم كل صباح 08:00",
+                showDivider = true,
+                trailing = {
+                    IosSwitch(
                         checked = morningSummaryEnabled,
                         onCheckedChange = { viewModel.setMorningSummaryEnabled(it) }
                     )
                 }
-
-                NaghmaRow(
-                    title = "وقت التذكير",
-                    subtitle = "وقت إرسال الإشعارات اليومية",
-                    value = viewModel.getReminderTimeString(),
-                    onClick = { showReminderDialog = true },
-                    isFirst = false
-                )
-                
-                NaghmaRow(
-                    title = "تحديث تلقائي",
-                    subtitle = "تحديث الحلقات تلقائياً في الخلفية",
-                    onClick = null,
-                    showChevron = false,
-                    isFirst = false
-                ) {
-                    NaghmaSwitch(
+            )
+            IosRow(
+                label = "وقت التذكير",
+                subLabel = "وقت إرسال الإشعارات اليومية",
+                value = viewModel.getReminderTimeString(),
+                showDivider = true,
+                onClick = { showReminderDialog = true }
+            )
+            IosRow(
+                label = "تحديث تلقائي",
+                subLabel = "تحديث الحلقات تلقائياً في الخلفية",
+                showDivider = true,
+                trailing = {
+                    IosSwitch(
                         checked = autoUpdate,
                         onCheckedChange = { viewModel.setAutoUpdate(it) }
                     )
                 }
-                
-                NaghmaRow(
-                    title = "صوت النقر",
-                    subtitle = "صوت عند الضغط على الأزرار",
-                    onClick = null,
-                    showChevron = false,
-                    isFirst = false
-                ) {
-                    NaghmaSwitch(
+            )
+            IosRow(
+                label = "صوت النقر",
+                subLabel = "صوت عند الضغط على الأزرار",
+                showDivider = true,
+                trailing = {
+                    IosSwitch(
                         checked = tapSoundEnabled,
                         onCheckedChange = { viewModel.setTapSoundEnabled(it) }
                     )
                 }
-            }
+            )
         }
 
-        // Appearance Settings
-        Text(
-            text = "المظهر",
-            style = MaterialTheme.typography.titleMedium,
-            color = colors.mute,
-            fontSize = 13.sp,
-            modifier = Modifier.padding(top = 24.dp, bottom = 8.dp, start = 16.dp)
-        )
-        
-        NaghmaCard(
-            modifier = Modifier.fillMaxWidth()
+        // ===== Appearance group =====
+        IosSectionHeader("المظهر")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(MaterialTheme.colorScheme.surface)
         ) {
-            Column {
-                NaghmaRow(
-                    title = "الوضع الداكن",
-                    subtitle = "تبديل مظهر التطبيق",
-                    onClick = null,
-                    showChevron = false,
-                    isFirst = true
-                ) {
-                    NaghmaSwitch(
+            IosRow(
+                label = "الوضع الداكن",
+                subLabel = "تبديل مظهر التطبيق",
+                trailing = {
+                    IosSwitch(
                         checked = darkMode,
                         onCheckedChange = { enabled ->
                             viewModel.setDarkMode(enabled)
@@ -426,67 +272,65 @@ fun SettingsScreen(
                         }
                     )
                 }
-                
-                NaghmaRow(
-                    title = "اللغة",
-                    subtitle = getLanguageLabel(language),
-                    onClick = { showLanguageDialog = true },
-                    isFirst = false
-                )
-            }
+            )
+            IosRow(
+                label = "اللغة",
+                value = getLanguageLabel(language),
+                showDivider = true,
+                onClick = { showLanguageDialog = true }
+            )
         }
 
-        // Timezone Settings
-        Text(
-            text = "المنطقة الزمنية",
-            style = MaterialTheme.typography.titleMedium,
-            color = colors.mute,
-            fontSize = 13.sp,
-            modifier = Modifier.padding(top = 24.dp, bottom = 8.dp, start = 16.dp)
-        )
-        
-        NaghmaCard(
-            modifier = Modifier.fillMaxWidth()
+        // ===== Timezone group =====
+        IosSectionHeader("المنطقة الزمنية")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(MaterialTheme.colorScheme.surface)
         ) {
-            Column {
-                NaghmaRow(
-                    title = "المنطقة الزمنية",
-                    subtitle = getTimezoneLabel(timezone),
-                    value = if (timezone == "Asia/Tokyo") "اليابان" else "المغرب",
-                    onClick = { showTimezoneDialog = true },
-                    isFirst = true
-                )
-                
-                Text(
-                    text = "تُستخدم لحساب أوقات الحلقات وعرض الجدول الأسبوعي",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.mute,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                )
-            }
+            IosRow(
+                label = "المنطقة الزمنية",
+                value = if (timezone == "Asia/Tokyo") "اليابان" else "المغرب",
+                onClick = { showTimezoneDialog = true }
+            )
+            Text(
+                text = "تُستخدم لحساب أوقات الحلقات وعرض الجدول الأسبوعي",
+                fontSize = 12.sp,
+                color = colors.mute,
+                fontFamily = IosFonts,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            )
         }
 
         Spacer(modifier = Modifier.height(32.dp))
-        
+
+        // Version line under Settings
         Text(
             text = "الإصدار $currentVersion",
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.mute,
             fontSize = 12.sp,
+            color = colors.mute,
+            fontFamily = IosFonts,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
     }
 
-    // Timezone Dialog
+    // ===== Timezone Dialog =====
     if (showTimezoneDialog) {
         AlertDialog(
             onDismissRequest = { showTimezoneDialog = false },
-            title = { Text("اختر المنطقة الزمنية") },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = {
+                Text(
+                    text = "اختر المنطقة الزمنية",
+                    fontFamily = IosFonts,
+                    fontWeight = FontWeight.SemiBold
+                )
+            },
             text = {
                 Column {
-                    TimezoneOption(
+                    OptionRow(
                         title = "اليابان (آسيا/طوكيو)",
                         subtitle = "توقيت بث الحلقات الأصلي",
                         selected = timezone == "Asia/Tokyo",
@@ -495,8 +339,7 @@ fun SettingsScreen(
                             showTimezoneDialog = false
                         }
                     )
-                    
-                    TimezoneOption(
+                    OptionRow(
                         title = "المغرب (أفريقيا/الدار البيضاء)",
                         subtitle = "التوقيت المحلي المغربي",
                         selected = timezone == "Africa/Casablanca",
@@ -509,20 +352,27 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showTimezoneDialog = false }) {
-                    Text("إلغاء")
+                    Text("إلغاء", color = IosColors.Accent, fontFamily = IosFonts)
                 }
             }
         )
     }
 
-    // Language Dialog
+    // ===== Language Dialog =====
     if (showLanguageDialog) {
         AlertDialog(
             onDismissRequest = { showLanguageDialog = false },
-            title = { Text("اختر اللغة") },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = {
+                Text(
+                    text = "اختر اللغة",
+                    fontFamily = IosFonts,
+                    fontWeight = FontWeight.SemiBold
+                )
+            },
             text = {
                 Column {
-                    LanguageOption(
+                    OptionRow(
                         title = "العربية (الفصحى)",
                         subtitle = "واجهة التطبيق بالعربية الفصحى",
                         selected = language == "ar",
@@ -531,8 +381,7 @@ fun SettingsScreen(
                             showLanguageDialog = false
                         }
                     )
-                    
-                    LanguageOption(
+                    OptionRow(
                         title = "English",
                         subtitle = "App interface in English",
                         selected = language == "en",
@@ -545,13 +394,13 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showLanguageDialog = false }) {
-                    Text("إلغاء")
+                    Text("إلغاء", color = IosColors.Accent, fontFamily = IosFonts)
                 }
             }
         )
     }
 
-    // Reminder Time Dialog
+    // ===== Reminder Time Dialog (hour + minute pickers) =====
     if (showReminderDialog) {
         ReminderTimeDialog(
             currentHour = viewModel.reminderHour.value,
@@ -564,14 +413,21 @@ fun SettingsScreen(
         )
     }
 
-    // Notification Timing Dialog
+    // ===== Notification Timing Dialog =====
     if (showOffsetDialog) {
         AlertDialog(
             onDismissRequest = { showOffsetDialog = false },
-            title = { Text("وقت التنبيه") },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = {
+                Text(
+                    text = "وقت التنبيه",
+                    fontFamily = IosFonts,
+                    fontWeight = FontWeight.SemiBold
+                )
+            },
             text = {
                 Column {
-                    OffsetOption(
+                    OptionRow(
                         title = "عند البث",
                         subtitle = "يصلك الإشعار فور عرض الحلقة",
                         selected = notificationOffsetMinutes == 0,
@@ -580,7 +436,7 @@ fun SettingsScreen(
                             showOffsetDialog = false
                         }
                     )
-                    OffsetOption(
+                    OptionRow(
                         title = "قبل 10 دقائق",
                         subtitle = "تنبيه قبل عرض الحلقة بعشر دقائق",
                         selected = notificationOffsetMinutes == 10,
@@ -589,7 +445,7 @@ fun SettingsScreen(
                             showOffsetDialog = false
                         }
                     )
-                    OffsetOption(
+                    OptionRow(
                         title = "قبل 30 دقيقة",
                         subtitle = "تنبيه قبل عرض الحلقة بنصف ساعة",
                         selected = notificationOffsetMinutes == 30,
@@ -602,15 +458,102 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showOffsetDialog = false }) {
-                    Text("إلغاء")
+                    Text("إلغاء", color = IosColors.Accent, fontFamily = IosFonts)
                 }
             }
         )
     }
 }
 
+/** Status line inside the update group: checking / up-to-date / progress / error. */
 @Composable
-private fun getUpdateStatusText(state: SettingsViewModel.UpdateState, currentVersion: String): String {
+private fun UpdateStatusBlock(state: SettingsViewModel.UpdateState) {
+    val colors = naghmaColors()
+    when (state) {
+        is SettingsViewModel.UpdateState.NoUpdate -> {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = IosColors.On,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = "أنت على أحدث إصدار",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = IosFonts,
+                    color = IosColors.On
+                )
+            }
+        }
+        is SettingsViewModel.UpdateState.Error -> {
+            Text(
+                text = state.message,
+                fontSize = 14.sp,
+                fontFamily = IosFonts,
+                color = colors.acc,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
+        is SettingsViewModel.UpdateState.Downloading -> {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    color = colors.acc,
+                    strokeWidth = 2.dp
+                )
+                Text(
+                    text = "جاري تحميل التحديث...",
+                    fontSize = 15.sp,
+                    fontFamily = IosFonts,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+        is SettingsViewModel.UpdateState.Installing -> {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    color = colors.acc,
+                    strokeWidth = 2.dp
+                )
+                Text(
+                    text = "جاري تثبيت التحديث...",
+                    fontSize = 15.sp,
+                    fontFamily = IosFonts,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+        else -> {}
+    }
+}
+
+private fun getUpdateStatusText(
+    state: SettingsViewModel.UpdateState,
+    currentVersion: String
+): String {
     return when (state) {
         is SettingsViewModel.UpdateState.Idle -> "الإصدار الحالي $currentVersion"
         is SettingsViewModel.UpdateState.Checking -> "جارٍ التحقق من وجود تحديث..."
@@ -622,14 +565,6 @@ private fun getUpdateStatusText(state: SettingsViewModel.UpdateState, currentVer
     }
 }
 
-private fun getTimezoneLabel(timezone: String): String {
-    return when (timezone) {
-        "Asia/Tokyo" -> "آسيا/طوكيو (اليابان)"
-        "Africa/Casablanca" -> "أفريقيا/الدار البيضاء (المغرب)"
-        else -> timezone
-    }
-}
-
 private fun getLanguageLabel(language: String): String {
     return when (language) {
         "ar" -> "العربية (الفصحى)"
@@ -638,20 +573,24 @@ private fun getLanguageLabel(language: String): String {
     }
 }
 
+/** One selectable option row in the settings dialogs (check when selected). */
 @Composable
-private fun OffsetOption(
+private fun OptionRow(
     title: String,
     subtitle: String,
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val colors = naghmaColors()
-
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .tapClickable { onClick() }
-            .background(if (selected) colors.fill else Color.Transparent, RoundedCornerShape(12.dp))
+            .glassyPress(RoundedCornerShape(12.dp), interaction) { onClick() }
+            .background(
+                if (selected) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                else Color.Transparent,
+                RoundedCornerShape(12.dp)
+            )
             .padding(16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -659,117 +598,30 @@ private fun OffsetOption(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.ink,
-                fontWeight = FontWeight.Medium
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = IosFonts,
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.mute,
-                fontSize = 13.sp
+                fontSize = 13.sp,
+                fontFamily = IosFonts,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
         }
-
         if (selected) {
             Icon(
-                imageVector = androidx.compose.material.icons.Icons.Filled.Check,
+                imageVector = Icons.Filled.Check,
                 contentDescription = "محدد",
-                tint = colors.acc,
+                tint = IosColors.Accent,
                 modifier = Modifier.size(20.dp)
             )
         }
     }
 }
 
-@Composable
-private fun TimezoneOption(
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val colors = naghmaColors()
-    
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .tapClickable { onClick() }
-            .background(if (selected) colors.fill else Color.Transparent, RoundedCornerShape(12.dp))
-            .padding(16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.ink,
-                fontWeight = FontWeight.Medium
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.mute,
-                fontSize = 13.sp
-            )
-        }
-        
-        if (selected) {
-            Icon(
-                imageVector = androidx.compose.material.icons.Icons.Filled.Check,
-                contentDescription = "محدد",
-                tint = colors.acc,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun LanguageOption(
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val colors = naghmaColors()
-    
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .tapClickable { onClick() }
-            .background(if (selected) colors.fill else Color.Transparent, RoundedCornerShape(12.dp))
-            .padding(16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.ink,
-                fontWeight = FontWeight.Medium
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.mute,
-                fontSize = 13.sp
-            )
-        }
-        
-        if (selected) {
-            Icon(
-                imageVector = androidx.compose.material.icons.Icons.Filled.Check,
-                contentDescription = "محدد",
-                tint = colors.acc,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-}
-
+/** Daily reminder time: functional hour (0-23) and minute (0-59) pickers. */
 @Composable
 private fun ReminderTimeDialog(
     currentHour: Int,
@@ -777,14 +629,19 @@ private fun ReminderTimeDialog(
     onDismiss: () -> Unit,
     onConfirm: (Int, Int) -> Unit
 ) {
-    var selectedHour by remember { mutableStateOf(currentHour) }
-    var selectedMinute by remember { mutableStateOf(currentMinute) }
-    
-    val colors = naghmaColors()
-    
+    var selectedHour by remember { mutableIntStateOf(currentHour) }
+    var selectedMinute by remember { mutableIntStateOf(currentMinute) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("وقت التذكير") },
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = {
+            Text(
+                text = "وقت التذكير",
+                fontFamily = IosFonts,
+                fontWeight = FontWeight.SemiBold
+            )
+        },
         text = {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -792,77 +649,128 @@ private fun ReminderTimeDialog(
             ) {
                 Text(
                     text = "اختر وقت إرسال الإشعارات اليومية",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.mute,
+                    fontSize = 15.sp,
+                    fontFamily = IosFonts,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                     textAlign = TextAlign.Center
                 )
-                
-                // Time display
+
+                // Live preview of the chosen time
                 val time = LocalTime.of(selectedHour, selectedMinute)
                 val formatter = DateTimeFormatter.ofPattern("h:mm a", Locale("ar"))
-                
                 Text(
                     text = time.format(formatter),
                     style = MaterialTheme.typography.displayMedium,
-                    color = colors.ink,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 32.sp
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                
-                // Hour selector (simplified)
+
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Hours 0-23 in rows
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("الساعة", style = MaterialTheme.typography.labelMedium, color = colors.mute)
-                        // Simplified hour picker would go here
-                        Text(
-                            text = selectedHour.toString(),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = colors.acc,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    
-                    Text(":", style = MaterialTheme.typography.titleLarge, color = colors.ink)
-                    
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("الدقيقة", style = MaterialTheme.typography.labelMedium, color = colors.mute)
-                        Text(
-                            text = String.format("%02d", selectedMinute),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = colors.acc,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                    TimeStepper(
+                        label = "الساعة",
+                        value = selectedHour,
+                        format = { it.toString() },
+                        onChange = { selectedHour = it.coerceIn(0, 23) }
+                    )
+                    Text(
+                        text = ":",
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = IosFonts,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    TimeStepper(
+                        label = "الدقيقة",
+                        value = selectedMinute,
+                        format = { String.format("%02d", it) },
+                        onChange = { selectedMinute = it.coerceIn(0, 59) }
+                    )
                 }
-                
-                Text(
-                    text = "استخدم أزرار الأسهم لضبط الوقت (واجهة تجريبية)",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.mute,
-                    textAlign = TextAlign.Center,
-                    fontSize = 12.sp
-                )
             }
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(selectedHour, selectedMinute) }) {
-                Text("حفظ", color = colors.acc, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "حفظ",
+                    color = IosColors.Accent,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = IosFonts
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("إلغاء")
+                Text("إلغاء", fontFamily = IosFonts)
             }
         }
     )
+}
+
+/** Up/down arrow stepper for one time component. */
+@Composable
+private fun TimeStepper(
+    label: String,
+    value: Int,
+    format: (Int) -> String,
+    onChange: (Int) -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            fontFamily = IosFonts,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ArrowButton(
+                icon = Icons.Filled.KeyboardArrowUp,
+                contentDescription = "زيادة $label",
+                onClick = { onChange(value + 1) }
+            )
+            Text(
+                text = format(value),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = IosFonts,
+                color = IosColors.Accent,
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+            ArrowButton(
+                icon = Icons.Filled.KeyboardArrowDown,
+                contentDescription = "إنقاص $label",
+                onClick = { onChange(value - 1) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ArrowButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .glassyPress(CircleShape, interaction) { onClick() }
+            .background(
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                CircleShape
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(22.dp)
+        )
+    }
 }

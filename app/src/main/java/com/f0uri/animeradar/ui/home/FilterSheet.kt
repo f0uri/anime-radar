@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -21,10 +23,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,13 +31,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.f0uri.animeradar.ui.components.IosChip
+import com.f0uri.animeradar.ui.components.IosCtaButton
+import com.f0uri.animeradar.ui.components.IosIconButton
+import com.f0uri.animeradar.ui.components.glassyPress
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.f0uri.animeradar.ui.theme.IosFonts
 import com.f0uri.animeradar.ui.theme.naghmaColors
-import com.f0uri.animeradar.ui.theme.tapClickable
 import java.time.LocalDate
 
 /** Arabic label -> AniList genre value. */
@@ -87,7 +94,16 @@ fun FilterSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = colors.card
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .size(width = 38.dp, height = 5.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f))
+            )
+        }
     ) {
         Column(
             modifier = Modifier
@@ -105,24 +121,26 @@ fun FilterSheet(
             ) {
                 Text(
                     text = "تصفية متقدمة",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = colors.ink,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 21.sp
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = IosFonts,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(colors.fill, RoundedCornerShape(50.dp))
-                        .tapClickable { onDismiss() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = "إغلاق",
-                        tint = colors.ink,
-                        modifier = Modifier.size(20.dp)
-                    )
+                IosIconButton(onClick = onDismiss) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "إغلاق",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 
@@ -132,7 +150,7 @@ fun FilterSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FILTER_GENRES.forEach { (label, value) ->
-                    FilterChip(
+                    IosChip(
                         text = label,
                         selected = selectedGenres.contains(value),
                         onClick = {
@@ -151,13 +169,13 @@ fun FilterSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FilterChip(
+                IosChip(
                     text = "الكل",
                     selected = selectedSeason == null,
                     onClick = { selectedSeason = null }
                 )
                 FILTER_SEASONS.forEach { (label, value) ->
-                    FilterChip(
+                    IosChip(
                         text = label,
                         selected = selectedSeason == value,
                         onClick = { selectedSeason = value }
@@ -166,61 +184,22 @@ fun FilterSheet(
             }
 
             FilterLabel("السنة")
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = colors.fill
-            ) {
-                TextField(
-                    value = yearText,
-                    onValueChange = { input ->
-                        if (input.length <= 4 && input.all { it.isDigit() }) yearText = input
-                    },
-                    placeholder = {
-                        Text(text = "مثال: ${LocalDate.now().year}", color = colors.mute, fontSize = 17.sp)
-                    },
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        focusedTextColor = colors.ink,
-                        unfocusedTextColor = colors.ink,
-                        cursorColor = colors.acc
-                    ),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            PillField(
+                value = yearText,
+                onValueChange = { input ->
+                    if (input.length <= 4 && input.all { it.isDigit() }) yearText = input
+                },
+                placeholder = "مثال: ${LocalDate.now().year}",
+                keyboardType = KeyboardType.Number
+            )
 
             FilterLabel("الاستوديو")
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = colors.fill
-            ) {
-                TextField(
-                    value = studioText,
-                    onValueChange = { studioText = it },
-                    placeholder = {
-                        Text(text = "مثال: MAPPA", color = colors.mute, fontSize = 17.sp)
-                    },
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        focusedTextColor = colors.ink,
-                        unfocusedTextColor = colors.ink,
-                        cursorColor = colors.acc
-                    ),
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            PillField(
+                value = studioText,
+                onValueChange = { studioText = it },
+                placeholder = "مثال: MAPPA",
+                keyboardType = KeyboardType.Text
+            )
             Text(
                 text = "عند كتابة استوديو، تُعرض أنمياته فقط",
                 color = colors.mute,
@@ -228,65 +207,56 @@ fun FilterSheet(
                 modifier = Modifier.padding(start = 4.dp, top = 6.dp)
             )
 
-            // Apply: full-width 56dp purple pill
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 18.dp)
-                    .height(56.dp)
-                    .tapClickable {
-                        onApply(
-                            AnimeFilter(
-                                genres = selectedGenres,
-                                season = selectedSeason,
-                                seasonYear = yearText.toIntOrNull(),
-                                studio = studioText.trim()
-                            )
+            // Apply: the reference red pill CTA (58dp)
+            IosCtaButton(
+                text = "عرض النتائج",
+                enabled = true,
+                onClick = {
+                    onApply(
+                        AnimeFilter(
+                            genres = selectedGenres,
+                            season = selectedSeason,
+                            seasonYear = yearText.toIntOrNull(),
+                            studio = studioText.trim()
                         )
-                        onDismiss()
-                    },
-                shape = RoundedCornerShape(999.dp),
-                color = colors.acc,
-                shadowElevation = 8.dp
-            ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "عرض النتائج",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp
                     )
-                }
-            }
+                    onDismiss()
+                },
+                modifier = Modifier.padding(top = 18.dp)
+            )
 
-            // "ماذا أشاهد؟": random pick from the popular pages
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp)
-                    .height(56.dp)
-                    .tapClickable {
-                        onSurprise()
-                        onDismiss()
-                    },
-                shape = RoundedCornerShape(999.dp),
-                color = colors.fill
-            ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "ماذا أشاهد؟",
-                        color = colors.acc,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp
-                    )
-                }
-            }
-
+            // "ماذا أشاهد؟" — secondary pill in the CTA's disabled look
+            val surpriseInteraction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 12.dp)
-                    .tapClickable {
+                    .height(58.dp)
+                    .background(
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                        CircleShape
+                    )
+                    .glassyPress(CircleShape, surpriseInteraction) {
+                        onSurprise()
+                        onDismiss()
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "ماذا أشاهد؟",
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 18.sp,
+                    fontFamily = IosFonts
+                )
+            }
+
+            val clearInteraction = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+                    .glassyPress(RoundedCornerShape(8.dp), clearInteraction) {
                         onClear()
                         onDismiss()
                     },
@@ -297,6 +267,7 @@ fun FilterSheet(
                     color = colors.mute,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
+                    fontFamily = IosFonts,
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
             }
@@ -304,34 +275,57 @@ fun FilterSheet(
     }
 }
 
+/** The reference's 48dp pill input: fill background, 17sp text. */
 @Composable
-private fun FilterLabel(text: String) {
-    val colors = naghmaColors()
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        color = colors.ink,
-        fontWeight = FontWeight.Bold,
-        fontSize = 17.sp,
-        modifier = Modifier.padding(top = 18.dp, bottom = 10.dp)
-    )
+private fun PillField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    keyboardType: KeyboardType
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth(),
+            textStyle = TextStyle(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 17.sp,
+                fontFamily = IosFonts
+            ),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            decorationBox = { inner ->
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        fontSize = 17.sp,
+                        fontFamily = IosFonts
+                    )
+                }
+                inner()
+            }
+        )
+    }
 }
 
 @Composable
-private fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit) {
-    val colors = naghmaColors()
-    Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = if (selected) colors.acc else colors.fill,
-        modifier = Modifier.tapClickable { onClick() }
-    ) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) Color.White else colors.ink,
-            fontWeight = FontWeight.Medium,
-            fontSize = 14.sp
-        )
-    }
+private fun FilterLabel(text: String) {
+    Text(
+        text = text,
+        fontSize = 17.sp,
+        fontWeight = FontWeight.Medium,
+        fontFamily = IosFonts,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(top = 18.dp, bottom = 10.dp)
+    )
 }

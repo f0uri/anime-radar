@@ -33,9 +33,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Renders an elegant 1080x1350 share card: purple gradient header with the
- * Sukun brand, the cover, the title and the next-episode time. Saved as a
- * PNG in the cache dir and shared as an image (FileProvider).
+ * Renders an elegant 1080x1350 share card: the design's red header with
+ * the Sukun brand, the cover, the title and the next-episode time. Saved
+ * as a PNG in the cache dir and shared as an image (FileProvider).
  */
 object ShareCardGenerator {
 
@@ -50,11 +50,11 @@ object ShareCardGenerator {
             // Light background
             canvas.drawColor(0xFFF2F2F7.toInt())
 
-            // Purple gradient header (0..300)
+            // Red header (#FA2D48, the design's accent)
             val headerPaint = Paint().apply {
                 shader = LinearGradient(
                     0f, 0f, CARD_W.toFloat(), 0f,
-                    intArrayOf(0xFF7C5CFF.toInt(), 0xFFC04BFF.toInt()),
+                    intArrayOf(0xFFFA2D48.toInt(), 0xFFFA2D48.toInt()),
                     null,
                     Shader.TileMode.CLAMP
                 )
@@ -130,7 +130,7 @@ object ShareCardGenerator {
                 statusLabel(anime.status).ifEmpty { displayTitle(anime) }
             }
             val linePaint = Paint().apply {
-                color = 0xFF7C5CFF.toInt()
+                color = 0xFFFA2D48.toInt()
                 textSize = 38f
                 typeface = regularFont(context)
                 textAlign = Paint.Align.CENTER

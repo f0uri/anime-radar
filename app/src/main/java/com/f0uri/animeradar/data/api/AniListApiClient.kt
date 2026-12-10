@@ -2,8 +2,10 @@ package com.f0uri.animeradar.data.api
 
 import com.f0uri.animeradar.data.db.AnimeEntity
 import com.f0uri.animeradar.data.db.EpisodeEntity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -19,7 +21,13 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 class AniListApiClient(private val client: OkHttpClient) {
     private val BASE_URL = "https://graphql.anilist.co"
-    private val json = Json { ignoreUnknownKeys = true }
+    // ignoreUnknownKeys: extra API fields are skipped.
+    // coerceInputValues: a JSON null on a non-null property falls back to
+    // its default instead of failing the whole parse.
+    private val json = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
     private val mediaType = "application/json".toMediaType()
 
     private val SEARCH_QUERY = """
@@ -261,7 +269,7 @@ class AniListApiClient(private val client: OkHttpClient) {
             if (data.errors != null && data.errors!!.isNotEmpty()) {
                 return Result.failure(Exception(data.errors!![0].message))
             }
-            val mediaList = data.data?.Studio?.media?.nodes ?: emptyList()
+            val mediaList = (data.data?.Studio?.media?.nodes ?: emptyList()).filterNotNull()
             Result.success(mediaList.filter { !it.isAdult }.map { convertToEntity(it) })
         } catch (e: Exception) {
             Result.failure(e)
@@ -282,10 +290,16 @@ class AniListApiClient(private val client: OkHttpClient) {
             }
             val media = data.data?.Media
                 ?: return Result.failure(Exception("لم يتم العثور على الأنمي"))
-            val characters = (media.characters?.nodes ?: emptyList()).map { character ->
-                val va = character.voiceActors.firstOrNull { it.languageV2 == "Arabic" }
-                    ?: character.voiceActors.firstOrNull { it.languageV2 == "Japanese" }
-                    ?: character.voiceActors.firstOrNull()
+            val characters = (media.characters?.nodes ?: emptyList())
+                .filterNotNull()
+                .map { character ->
+                val va = (character.voiceActors ?: emptyList())
+                    .filterNotNull()
+                    .firstOrNull { it.languageV2 == "Arabic" }
+                    ?: (character.voiceActors ?: emptyList())
+                        .filterNotNull()
+                        .firstOrNull { it.languageV2 == "Japanese" }
+                    ?: (character.voiceActors ?: emptyList()).filterNotNull().firstOrNull()
                 CharacterInfo(
                     name = character.name.full ?: "",
                     imageUrl = character.image?.large,
@@ -293,23 +307,33 @@ class AniListApiClient(private val client: OkHttpClient) {
                 )
             }.filter { it.name.isNotEmpty() }
             val relations = (media.relations?.edges ?: emptyList())
+                .filterNotNull()
                 .filter { it.relationType == "PREQUEL" || it.relationType == "SEQUEL" }
                 .mapNotNull { edge ->
                     val node = edge.node ?: return@mapNotNull null
+                    val title = node.title
                     RelatedAnime(
                         id = node.id,
                         relationType = edge.relationType ?: "",
-                        title = node.title.english?.takeIf { it.isNotBlank() } ?: node.title.romaji,
-                        coverUrl = node.coverImage.large
+                        title = title?.english?.takeIf { it.isNotBlank() }
+                            ?: title?.romaji
+                            ?: title?.native
+                            ?: "",
+                        coverUrl = node.coverImage?.large
                     )
                 }
             val similar = (media.recommendations?.nodes ?: emptyList())
+                .filterNotNull()
                 .mapNotNull { it.mediaRecommendation }
                 .map {
+                    val title = it.title
                     SimilarAnime(
                         id = it.id,
-                        title = it.title.english?.takeIf { t -> t.isNotBlank() } ?: it.title.romaji,
-                        coverUrl = it.coverImage.large
+                        title = title?.english?.takeIf { t -> t.isNotBlank() }
+                            ?: title?.romaji
+                            ?: title?.native
+                            ?: "",
+                        coverUrl = it.coverImage?.large
                     )
                 }
             Result.success(
@@ -335,7 +359,7 @@ class AniListApiClient(private val client: OkHttpClient) {
             if (data.errors != null && data.errors!!.isNotEmpty()) {
                 return Result.failure(Exception(data.errors!![0].message))
             }
-            val mediaList = data.data?.Page?.media ?: emptyList()
+            val mediaList = (data.data?.Page?.media ?: emptyList()).filterNotNull()
             Result.success(mediaList.filter { !it.isAdult }.map { convertToEntity(it) })
         } catch (e: Exception) {
             Result.failure(e)
@@ -401,8 +425,12 @@ class AniListApiClient(private val client: OkHttpClient) {
             }
             val pageData = data.data?.Page
             val items = (pageData?.airingSchedules ?: emptyList())
-                .filter { !it.media.isAdult }
-                .map { AiringScheduleItem(it.airingAt, it.episode, convertToEntity(it.media)) }
+                .filterNotNull()
+                .filter { entry ->
+                    entry.media != null && entry.airingAt != null && entry.episode != null &&
+                        !(entry.media!!.isAdult)
+                }
+                .map { AiringScheduleItem(entry.airingAt!!, entry.episode!!, convertToEntity(entry.media!!)) }
             Result.success(DayScheduleResult(items, pageData?.pageInfo?.hasNextPage ?: false))
         } catch (e: Exception) {
             Result.failure(e)
@@ -424,7 +452,7 @@ class AniListApiClient(private val client: OkHttpClient) {
                 return@flow
             }
 
-            val mediaList = data.data?.Page?.media ?: emptyList()
+            val mediaList = (data.data?.Page?.media ?: emptyList()).filterNotNull()
             val animeList = mediaList.map { convertToEntity(it) }
             emit(Result.success(animeList))
         } catch (e: Exception) {
@@ -461,13 +489,15 @@ class AniListApiClient(private val client: OkHttpClient) {
                 return@flow
             }
 
-            val nodes = data.data?.Media?.airingSchedule?.nodes ?: emptyList()
-            val episodes = nodes.map { node ->
+            val nodes = (data.data?.Media?.airingSchedule?.nodes ?: emptyList()).filterNotNull()
+            val episodes = nodes.mapNotNull { node ->
+                val episode = node.episode ?: return@mapNotNull null
+                val airingAt = node.airingAt ?: return@mapNotNull null
                 EpisodeEntity(
                     animeId = id,
-                    episodeNumber = node.episode,
+                    episodeNumber = episode,
                     title = null,
-                    airDate = node.airingAt * 1000L,
+                    airDate = airingAt * 1000L,
                     isAired = false,
                     isConfirmed = true
                 )
@@ -489,7 +519,7 @@ class AniListApiClient(private val client: OkHttpClient) {
                 return@flow
             }
 
-            val mediaList = data.data?.Page?.media ?: emptyList()
+            val mediaList = (data.data?.Page?.media ?: emptyList()).filterNotNull()
             val animeList = mediaList.map { convertToEntity(it) }
             emit(Result.success(animeList))
         } catch (e: Exception) {
@@ -497,6 +527,12 @@ class AniListApiClient(private val client: OkHttpClient) {
         }
     }
 
+    /**
+     * Runs the HTTP call + JSON decode OFF the main thread. The old code
+     * called OkHttp's execute() on the dispatcher of the caller (the main
+     * thread), which threw NetworkOnMainThreadException and made every
+     * screen show "تعذر الاتصال بالخادم" with empty sections.
+     */
     private suspend fun executeQuery(query: String, variables: Map<String, Any?>): String {
         val jsonObject = buildJsonObject {
             put("query", query)
@@ -518,24 +554,30 @@ class AniListApiClient(private val client: OkHttpClient) {
         }
         val requestBody = jsonObject.toString().toRequestBody(mediaType)
 
-        val request = Request.Builder()
-            .url(BASE_URL)
-            .post(requestBody)
-            .addHeader("Content-Type", "application/json")
-            .addHeader("Accept", "application/json")
-            .build()
+        return withContext(Dispatchers.IO) {
+            val request = Request.Builder()
+                .url(BASE_URL)
+                .post(requestBody)
+                .addHeader("Content-Type", "application/json")
+                .addHeader("Accept", "application/json")
+                .build()
 
-        val response = client.newCall(request).execute()
-        return response.body?.string() ?: throw Exception("Empty response")
+            val response = client.newCall(request).execute()
+            response.use { resp ->
+                resp.body?.string() ?: throw Exception("Empty response")
+            }
+        }
     }
 
     private fun convertToEntity(media: AniListMedia): AnimeEntity {
+        val title = media.title
+        val cover = media.coverImage
         return AnimeEntity(
             id = media.id,
-            titleRomaji = media.title.romaji,
-            titleEnglish = media.title.english,
-            titleNative = media.title.native,
-            coverImageUrl = media.coverImage.large ?: media.coverImage.medium,
+            titleRomaji = title?.romaji ?: title?.native ?: "",
+            titleEnglish = title?.english,
+            titleNative = title?.native ?: title?.romaji ?: "",
+            coverImageUrl = cover?.large ?: cover?.medium,
             bannerImageUrl = media.bannerImage,
             description = media.description?.replace("<br>", "\n")?.replace("<i>", "")?.replace("</i>", "")?.replace("~!", "")?.replace("!~", ""),
             season = media.season,
@@ -550,10 +592,15 @@ class AniListApiClient(private val client: OkHttpClient) {
             nextAiringAt = media.nextAiringEpisode?.airingAt?.let { it * 1000L },
             averageScore = media.averageScore,
             popularity = media.popularity,
-            genres = media.genres.joinToString(","),
-            studios = media.studios.nodes.map { it.name }.joinToString(","),
-            source = media.source,
-            updatedAt = media.updatedAt
+            genres = media.genres?.joinToString(",") ?: "",
+            studios = media.studios?.nodes
+                ?.filterNotNull()
+                ?.mapNotNull { it.name }
+                ?.joinToString(",") ?: "",
+            source = media.source ?: "",
+            // AniList returns seconds; the entity contract (and the Jikan
+            // path) uses milliseconds, so convert before storing.
+            updatedAt = media.updatedAt?.let { it * 1000L } ?: System.currentTimeMillis()
         )
     }
 

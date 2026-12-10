@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -48,8 +46,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -76,11 +76,15 @@ import com.f0uri.animeradar.ui.schedule.ScheduleScreen
 import com.f0uri.animeradar.ui.schedule.ScheduleViewModel
 import com.f0uri.animeradar.ui.settings.SettingsScreen
 import com.f0uri.animeradar.ui.settings.SettingsViewModel
-import com.f0uri.animeradar.ui.theme.NaghmaFloatingTabBar
+import com.f0uri.animeradar.ui.components.BottomTabBar
+import com.f0uri.animeradar.ui.components.NaghmaTab
+import com.f0uri.animeradar.ui.components.glassyPress
+import com.f0uri.animeradar.ui.theme.IosColors
 import com.f0uri.animeradar.ui.theme.NaghmaTheme
-import com.f0uri.animeradar.ui.theme.TabItem
 import com.f0uri.animeradar.ui.theme.naghmaColors
-import com.f0uri.animeradar.ui.theme.tapClickable
+import com.f0uri.animeradar.util.ClickSound
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
 
@@ -88,6 +92,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        ClickSound.init(this)
         setContent {
             AnimeRadarApp()
         }
@@ -163,44 +168,23 @@ fun AnimeRadarApp() {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    // Exactly 3 tabs (Claude HTML .bar): الأنمي / الجدول / متابعاتي
-    val tabs = listOf(
-        TabItem("الأنمي") { tint ->
-            Icon(
-                imageVector = Icons.Filled.Home,
-                contentDescription = "الأنمي",
-                tint = tint,
-                modifier = Modifier.size(24.dp)
-            )
-        },
-        TabItem("الجدول") { tint ->
-            Icon(
-                imageVector = Icons.Filled.CalendarToday,
-                contentDescription = "الجدول",
-                tint = tint,
-                modifier = Modifier.size(24.dp)
-            )
-        },
-        TabItem("متابعاتي") { tint ->
-            Icon(
-                imageVector = Icons.Filled.Notifications,
-                contentDescription = "متابعاتي",
-                tint = tint,
-                modifier = Modifier.size(24.dp)
-            )
-        }
-    )
-
-    val selectedIndex = when (currentRoute) {
-        "home" -> 0
-        "schedule" -> 1
-        "library" -> 2
-        else -> 0
+    // Exactly 3 tabs (reference .bar): الأنمي / الجدول / متابعاتي
+    val currentTab = when (currentRoute) {
+        "schedule" -> NaghmaTab.SCHEDULE
+        "library" -> NaghmaTab.FOLLOWING
+        else -> NaghmaTab.ANIME
     }
+    // Tapping the tab you are already on changes no screen, so count it
+    // and let the tab bar pulse the selected tab instead of doing nothing.
+    var retapTick by remember { mutableStateOf(0) }
 
     // Hide tab bar on the settings screen
     val showTabBar = currentRoute != "settings"
 
+    // The whole UI is Arabic: force right-to-left layout even when the
+    // phone's system language is not Arabic, otherwise every row renders
+    // flipped (labels left, switches right).
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
     NaghmaTheme(darkTheme = isDarkTheme) {
         val colors = naghmaColors()
         Scaffold(
@@ -214,21 +198,24 @@ fun AnimeRadarApp() {
                             .background(Color.Transparent)
                             .padding(bottom = 14.dp)
                     ) {
-                        NaghmaFloatingTabBar(
-                            selectedIndex = selectedIndex,
-                            onTabSelected = { index ->
-                                val route = when (index) {
-                                    0 -> "home"
-                                    1 -> "schedule"
-                                    2 -> "library"
-                                    else -> "home"
+                        BottomTabBar(
+                            current = currentTab,
+                            retapTick = retapTick,
+                            onTabSelected = { tab ->
+                                if (tab == currentTab) {
+                                    retapTick++
+                                } else {
+                                    val route = when (tab) {
+                                        NaghmaTab.ANIME -> "home"
+                                        NaghmaTab.SCHEDULE -> "schedule"
+                                        NaghmaTab.FOLLOWING -> "library"
+                                    }
+                                    navController.navigate(route) {
+                                        popUpTo("home") { inclusive = false }
+                                        launchSingleTop = true
+                                    }
                                 }
-                                navController.navigate(route) {
-                                    popUpTo("home") { inclusive = false }
-                                    launchSingleTop = true
-                                }
-                            },
-                            tabs = tabs
+                            }
                         )
                     }
                 }
@@ -313,7 +300,10 @@ fun AnimeRadarApp() {
                                 .fillMaxWidth(0.92f)
                                 .widthIn(max = 372.dp)
                                 .height(68.dp)
-                                .tapClickable {
+                                .glassyPress(
+                                    RoundedCornerShape(40.dp),
+                                    remember { MutableInteractionSource() }
+                                ) {
                                     island = null
                                     if (islandData.animeId != 0) {
                                         selectedAnimeId = islandData.animeId
@@ -371,7 +361,7 @@ fun AnimeRadarApp() {
                                 Icon(
                                     imageVector = Icons.Filled.Notifications,
                                     contentDescription = null,
-                                    tint = Color(0xFF34C759),
+                                    tint = IosColors.On,
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
@@ -391,5 +381,6 @@ fun AnimeRadarApp() {
                 onAnimeClick = { selectedAnimeId = it }
             )
         }
+    }
     }
 }

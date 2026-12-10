@@ -12,144 +12,150 @@ data class AniListResponse<T>(
 @Serializable
 data class AniListError(
     val message: String,
-    val status: Int?
+    val status: Int? = null
 )
 
+/**
+ * AniList Media — every field the API may return as null (or omit) is
+ * nullable with a safe default, so one null never fails the whole page.
+ * Checked against the AniList schema: title/coverImage/genres/studios/
+ * source/updatedAt are all nullable in GraphQL.
+ */
 @Serializable
 data class AniListMedia(
     val id: Int,
-    val title: AniListTitle,
-    val coverImage: AniListImage,
-    val bannerImage: String?,
-    val description: String?,
-    val season: String?,
-    val seasonYear: Int?,
-    val format: String?,
-    val status: String?,
-    val episodes: Int?,
-    val duration: Int?,
-    val startDate: AniListDate?,
-    val endDate: AniListDate?,
-    val nextAiringEpisode: AniListNextAiring?,
-    val averageScore: Float?,
-    val popularity: Int?,
-    val genres: List<String>,
-    val studios: AniListStudios,
-    val source: String,
-    val updatedAt: Long,
+    val title: AniListTitle? = null,
+    val coverImage: AniListImage? = null,
+    val bannerImage: String? = null,
+    val description: String? = null,
+    val season: String? = null,
+    val seasonYear: Int? = null,
+    val format: String? = null,
+    val status: String? = null,
+    val episodes: Int? = null,
+    val duration: Int? = null,
+    val startDate: AniListDate? = null,
+    val endDate: AniListDate? = null,
+    val nextAiringEpisode: AniListNextAiring? = null,
+    val averageScore: Float? = null,
+    val popularity: Int? = null,
+    val genres: List<String>? = null,
+    val studios: AniListStudios? = null,
+    val source: String? = null,
+    val updatedAt: Long? = null,
     val isAdult: Boolean = false
 )
 
 @Serializable
 data class AniListTitle(
-    val romaji: String,
-    val english: String?,
-    val native: String
+    val romaji: String? = null,
+    val english: String? = null,
+    val native: String? = null
 )
 
 @Serializable
 data class AniListImage(
-    val large: String?,
-    val medium: String?
+    val large: String? = null,
+    val medium: String? = null
 )
 
 @Serializable
 data class AniListDate(
-    val year: Int?,
-    val month: Int?,
-    val day: Int?
+    val year: Int? = null,
+    val month: Int? = null,
+    val day: Int? = null
 )
 
 @Serializable
 data class AniListNextAiring(
-    val episode: Int,
-    val airingAt: Long,
-    val timeUntilAiring: Long
+    val episode: Int? = null,
+    val airingAt: Long? = null,
+    val timeUntilAiring: Long? = null
 )
 
 @Serializable
 data class AniListStudios(
-    val nodes: List<AniListStudio>
+    val nodes: List<AniListStudio?>? = null
 )
 
 @Serializable
 data class AniListStudio(
-    val name: String
+    val name: String? = null
 )
 
 @Serializable
 data class AniListPageInfo(
-    val hasNextPage: Boolean,
-    val lastPage: Int
+    val hasNextPage: Boolean = false,
+    val lastPage: Int = 1
 )
 
 @Serializable
 data class AniListMediaConnection(
-    val pageInfo: AniListPageInfo,
-    val nodes: List<AniListMedia>
+    val pageInfo: AniListPageInfo = AniListPageInfo(),
+    val nodes: List<AniListMedia?>? = null
 )
 
 @Serializable
 data class AniListData(
-    val Page: AniListPage?
+    val Page: AniListPage? = null
 )
 
 @Serializable
 data class AniListPage(
-    val pageInfo: AniListPageInfo,
-    val media: List<AniListMedia>
+    val pageInfo: AniListPageInfo = AniListPageInfo(),
+    val media: List<AniListMedia?>? = null
 )
 
 @Serializable
 data class AniListMediaData(
-    val Media: AniListMedia?
+    val Media: AniListMedia? = null
 )
 
 @Serializable
 data class AniListAiringScheduleData(
-    val Media: AniListMediaWithSchedule?
+    val Media: AniListMediaWithSchedule? = null
 )
 
 @Serializable
 data class AniListMediaWithSchedule(
     val id: Int,
-    val airingSchedule: AniListAiringScheduleConnection
+    val airingSchedule: AniListAiringScheduleConnection? = null
 )
 
 @Serializable
 data class AniListAiringScheduleConnection(
-    val nodes: List<AniListAiringScheduleNode>,
-    val pageInfo: AniListPageInfo
+    val nodes: List<AniListAiringScheduleNode?>? = null,
+    val pageInfo: AniListPageInfo? = null
 )
 
 @Serializable
 data class AniListAiringScheduleNode(
-    val episode: Int,
-    val airingAt: Long,
-    val timeUntilAiring: Long
+    val episode: Int? = null,
+    val airingAt: Long? = null,
+    val timeUntilAiring: Long? = null
 )
 
 @Serializable
 data class AniListSchedulePageInfo(
-    val hasNextPage: Boolean
+    val hasNextPage: Boolean = false
 )
 
 @Serializable
 data class AniListAiringScheduleItem(
-    val airingAt: Long,
-    val episode: Int,
-    val media: AniListMedia
+    val airingAt: Long? = null,
+    val episode: Int? = null,
+    val media: AniListMedia? = null
 )
 
 @Serializable
 data class AniListSchedulePage(
-    val pageInfo: AniListSchedulePageInfo,
-    val airingSchedules: List<AniListAiringScheduleItem>
+    val pageInfo: AniListSchedulePageInfo? = null,
+    val airingSchedules: List<AniListAiringScheduleItem?>? = null
 )
 
 @Serializable
 data class AniListDayScheduleData(
-    val Page: AniListSchedulePage?
+    val Page: AniListSchedulePage? = null
 )
 
 /** One airing entry of a day schedule, with its media already converted to an entity. */
@@ -204,19 +210,19 @@ data class AniListVoiceActor(
 data class AniListCharacter(
     val name: AniListCharacterName = AniListCharacterName(),
     val image: AniListCharacterImage? = null,
-    val voiceActors: List<AniListVoiceActor> = emptyList()
+    val voiceActors: List<AniListVoiceActor?>? = null
 )
 
 @Serializable
 data class AniListCharacterConnection(
-    val nodes: List<AniListCharacter> = emptyList()
+    val nodes: List<AniListCharacter?>? = null
 )
 
 @Serializable
 data class AniListRelationNode(
     val id: Int,
-    val title: AniListTitle,
-    val coverImage: AniListImage
+    val title: AniListTitle? = null,
+    val coverImage: AniListImage? = null
 )
 
 @Serializable
@@ -227,7 +233,7 @@ data class AniListRelationEdge(
 
 @Serializable
 data class AniListRelationConnection(
-    val edges: List<AniListRelationEdge> = emptyList()
+    val edges: List<AniListRelationEdge?>? = null
 )
 
 @Serializable
@@ -237,7 +243,7 @@ data class AniListRecommendationNode(
 
 @Serializable
 data class AniListRecommendationConnection(
-    val nodes: List<AniListRecommendationNode> = emptyList()
+    val nodes: List<AniListRecommendationNode?>? = null
 )
 
 @Serializable

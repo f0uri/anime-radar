@@ -72,7 +72,7 @@ fun NotificationsScreen(
                     text = "الإشعارات",
                     style = MaterialTheme.typography.displayLarge,
                     color = colors.ink,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 34.sp
                 )
                 
@@ -86,7 +86,7 @@ fun NotificationsScreen(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelSmall,
                             color = androidx.compose.ui.graphics.Color.White,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -204,7 +204,7 @@ private fun NotificationItem(
                             style = MaterialTheme.typography.labelSmall,
                             color = androidx.compose.ui.graphics.Color.White,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }

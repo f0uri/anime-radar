@@ -1,6 +1,7 @@
 package com.f0uri.animeradar.ui.details
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -71,14 +71,19 @@ import com.f0uri.animeradar.data.api.MediaRichDetails
 import com.f0uri.animeradar.data.api.RelatedAnime
 import com.f0uri.animeradar.data.db.AnimeEntity
 import com.f0uri.animeradar.data.repository.AnimeRepository
-import com.f0uri.animeradar.ui.common.PosterThumb
 import com.f0uri.animeradar.ui.common.SectionTitle
+import com.f0uri.animeradar.ui.components.CoverArt
+import com.f0uri.animeradar.ui.components.glassyPress
+import com.f0uri.animeradar.ui.components.IosRow
+import com.f0uri.animeradar.ui.components.IosIconButton
 import com.f0uri.animeradar.ui.common.displayTitle
 import com.f0uri.animeradar.ui.common.formatFullDate
 import com.f0uri.animeradar.ui.common.formatLabel
 import com.f0uri.animeradar.ui.common.statusLabel
 import com.f0uri.animeradar.ui.common.timeUntilText
 import com.f0uri.animeradar.ui.theme.NaghmaCard
+import com.f0uri.animeradar.ui.theme.IosColors
+import com.f0uri.animeradar.ui.theme.hueGradient
 import com.f0uri.animeradar.ui.theme.naghmaColors
 import com.f0uri.animeradar.ui.theme.tapClickable
 import com.f0uri.animeradar.util.CalendarHelper
@@ -125,26 +130,31 @@ fun AnimeDetailsSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Back button: 44dp circle, fill bg, arrow icon, tap sound — closes the sheet
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .background(colors.fill, RoundedCornerShape(50.dp))
-                        .tapClickable { onDismiss() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.ArrowBack,
-                        contentDescription = "رجوع",
-                        tint = colors.ink,
-                        modifier = Modifier.size(24.dp)
-                    )
+                // Back button: 44dp circle, fill bg, arrow icon — closes the sheet
+                IosIconButton(onClick = onDismiss) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ArrowBack,
+                            contentDescription = "رجوع",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                 }
-                // Grab handle, centered
+                // Grab handle, centered (reference: 38x5, 30% veil)
                 Box(
                     modifier = Modifier
                         .size(38.dp, 5.dp)
-                        .background(colors.mute.copy(alpha = 0.5f), RoundedCornerShape(3.dp))
+                        .background(
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                            CircleShape
+                        )
                 )
                 // Balance spacer so the grab handle stays centered
                 Spacer(modifier = Modifier.size(44.dp))
@@ -264,9 +274,8 @@ private fun SheetContent(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = displayTitle(anime),
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineLarge,
                 color = colors.ink,
-                fontWeight = FontWeight.Bold,
                 fontSize = 22.sp,
                 lineHeight = 28.sp,
                 maxLines = 3,
@@ -288,15 +297,18 @@ private fun SheetContent(
                     modifier = Modifier.padding(top = 10.dp)
                 ) {
                     genres.forEach { genre ->
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = colors.fill
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
                         ) {
                             Text(
                                 text = genre,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                fontSize = 13.sp,
-                                color = colors.ink
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                fontFamily = com.f0uri.animeradar.ui.theme.IosFonts,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -305,15 +317,13 @@ private fun SheetContent(
         }
     }
 
-    // Next episode gradient card (HTML .nx): purple #7C5CFF to #C04BFF
+    // Next episode gradient card (HTML .nx): the design's two-stop hue gradient
     if (nextEp != null && nextAt != null) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
-                    Brush.linearGradient(
-                        colors = listOf(Color(0xFF7C5CFF), Color(0xFFC04BFF))
-                    ),
+                    hueGradient(displayTitle(anime)),
                     RoundedCornerShape(20.dp)
                 )
                 .padding(16.dp),
@@ -330,7 +340,7 @@ private fun SheetContent(
                 Text(
                     text = "الحلقة $nextEp · ${timeUntilText(nextAt)}",
                     color = Color.White,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 17.sp
                 )
                 Text(
@@ -399,7 +409,11 @@ private fun SheetContent(
         NaghmaCard(modifier = Modifier.fillMaxWidth()) {
             Column {
                 infoRows.forEachIndexed { index, (label, value) ->
-                    InfoRow(label = label, value = value, isFirst = index == 0)
+                    IosRow(
+                        label = label,
+                        value = value,
+                        showDivider = index > 0
+                    )
                 }
             }
         }
@@ -619,47 +633,54 @@ private fun SheetContent(
         }
     }
 
-    // Follow CTA: full-width 56dp pill, purple; fill bg when followed (HTML .cta / .cta.f)
-    Surface(
+    // Follow CTA: the reference red pill CTA (58dp, 18sp SemiBold);
+    // fill background while followed (the CTA's disabled look).
+    val followInteraction = remember { MutableInteractionSource() }
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 18.dp)
-            .height(56.dp)
-            .tapClickable { onToggleFollow() },
-        shape = RoundedCornerShape(999.dp),
-        color = if (isFollowed) colors.fill else colors.acc,
-        shadowElevation = if (isFollowed) 0.dp else 8.dp
+            .height(58.dp)
+            .clip(CircleShape)
+            .background(
+                if (isFollowed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                else IosColors.Accent,
+                CircleShape
+            )
+            .glassyPress(CircleShape, followInteraction) { onToggleFollow() },
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = if (isFollowed) Icons.Filled.Notifications else Icons.Outlined.Notifications,
-                contentDescription = null,
-                tint = if (isFollowed) colors.ink else Color.White,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = if (isFollowed) "تتم متابعته" else "متابعة الأنمي",
-                color = if (isFollowed) colors.ink else Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
-            )
-        }
+        Icon(
+            imageVector = if (isFollowed) Icons.Filled.Notifications else Icons.Outlined.Notifications,
+            contentDescription = null,
+            tint = if (isFollowed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                else Color.White,
+            modifier = Modifier.size(24.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = if (isFollowed) "تتم متابعته" else "متابعة الأنمي",
+            color = if (isFollowed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                else Color.White,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 18.sp,
+            fontFamily = com.f0uri.animeradar.ui.theme.IosFonts
+        )
     }
+
 
     // Add the next episode to the phone calendar (no permission needed)
     if (nextEp != null && nextAt != null) {
         val calendarContext = LocalContext.current
-        Surface(
+        val calendarInteraction = remember { MutableInteractionSource() }
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 12.dp)
-                .height(56.dp)
-                .tapClickable {
+                .height(58.dp)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), CircleShape)
+                .glassyPress(CircleShape, calendarInteraction) {
                     CalendarHelper.addEpisodeToCalendar(
                         calendarContext,
                         displayTitle(anime),
@@ -668,38 +689,35 @@ private fun SheetContent(
                         anime.duration
                     )
                 },
-            shape = RoundedCornerShape(999.dp),
-            color = colors.fill
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.CalendarToday,
-                    contentDescription = null,
-                    tint = colors.acc,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "إضافة إلى التقويم",
-                    color = colors.ink,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
-                )
-            }
+            Icon(
+                imageVector = Icons.Filled.CalendarToday,
+                contentDescription = null,
+                tint = IosColors.Accent,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "إضافة إلى التقويم",
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 18.sp,
+                fontFamily = com.f0uri.animeradar.ui.theme.IosFonts
+            )
         }
     }
 
     // Share the anime card (cover + title + next episode, Sukun branding)
-    Surface(
+    val shareInteraction = remember { MutableInteractionSource() }
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 12.dp)
-            .height(56.dp)
-            .tapClickable {
+            .height(58.dp)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), CircleShape)
+            .glassyPress(CircleShape, shareInteraction) {
                 if (!isSharing) {
                     isSharing = true
                     shareScope.launch {
@@ -713,36 +731,31 @@ private fun SheetContent(
                     }
                 }
             },
-        shape = RoundedCornerShape(999.dp),
-        color = colors.fill
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (isSharing) {
-                CircularProgressIndicator(
-                    color = colors.acc,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(24.dp)
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Filled.Share,
-                    contentDescription = null,
-                    tint = colors.acc,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = if (isSharing) "جارٍ تجهيز البطاقة…" else "مشاركة بطاقة الأنمي",
-                color = colors.ink,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
+        if (isSharing) {
+            CircularProgressIndicator(
+                color = IosColors.Accent,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(24.dp)
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Filled.Share,
+                contentDescription = null,
+                tint = IosColors.Accent,
+                modifier = Modifier.size(24.dp)
             )
         }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = if (isSharing) "جارٍ تجهيز البطاقة…" else "مشاركة بطاقة الأنمي",
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 18.sp,
+            fontFamily = com.f0uri.animeradar.ui.theme.IosFonts
+        )
     }
 }
 
@@ -767,7 +780,11 @@ private fun RelationRow(related: RelatedAnime, isFirst: Boolean, onClick: () -> 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            PosterThumb(imageUrl = related.coverUrl, contentDescription = related.title)
+            CoverArt(
+                title = related.title,
+                thumbnailUrl = related.coverUrl ?: "",
+                size = 56.dp
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = related.title,
@@ -831,42 +848,3 @@ private fun TrailerPlayerDialog(videoId: String, onDismiss: () -> Unit) {
     }
 }
 
-@Composable
-private fun InfoRow(label: String, value: String, isFirst: Boolean) {
-    val colors = naghmaColors()
-    Column(modifier = Modifier.fillMaxWidth()) {
-        if (!isFirst) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(0.5.dp)
-                    .padding(start = 16.dp)
-                    .background(colors.sep)
-            )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.ink,
-                fontWeight = FontWeight.Medium,
-                fontSize = 17.sp
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.mute,
-                fontSize = 17.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-        }
-    }
-}

@@ -11,8 +11,8 @@ class AnimeRadarApplication : Application() {
     override fun onCreate() {
         super.onCreate()
 
-        // Preload the tap sound so the first tap already plays it
-        com.f0uri.animeradar.util.TapSound.preload(this)
+        // Preload the tap click sound so the first tap already plays it
+        com.f0uri.animeradar.util.ClickSound.init(this)
 
         // Initialize Coil with OkHttp (no logging interceptor: it logged full
         // response bodies even in release builds, and logging-interceptor is
