@@ -2,9 +2,9 @@ package com.f0uri.animeradar.ui.schedule
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.f0uri.animeradar.data.db.EpisodeEntity
+import com.f0uri.animeradar.data.api.AiringScheduleItem
+import com.f0uri.animeradar.data.db.AnimeEntity
 import com.f0uri.animeradar.data.repository.AnimeRepository
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -15,132 +15,109 @@ import java.util.Locale
 
 class ScheduleViewModel(private val repository: AnimeRepository) : ViewModel() {
 
-    private val _selectedWeekOffset = MutableStateFlow(0)
-    val selectedWeekOffset: StateFlow<Int> = _selectedWeekOffset
+    private val _timezone = MutableStateFlow("Asia/Tokyo")
+    val timezone: StateFlow<String> = _timezone
 
-    private val _selectedDayIndex = MutableStateFlow(0) // 0 = Monday, 6 = Sunday
+    // 7 days starting today (Claude HTML days())
+    private val _days = MutableStateFlow<List<LocalDate>>(emptyList())
+    val days: StateFlow<List<LocalDate>> = _days
+
+    private val _selectedDayIndex = MutableStateFlow(0)
     val selectedDayIndex: StateFlow<Int> = _selectedDayIndex
 
-    private val _episodesByDay = MutableStateFlow<Map<LocalDate, List<EpisodeEntity>>>(emptyMap())
-    val episodesByDay: StateFlow<Map<LocalDate, List<EpisodeEntity>>> = _episodesByDay
+    private val _episodesByDay = MutableStateFlow<Map<Int, List<AiringScheduleItem>>>(emptyMap())
+    val episodesByDay: StateFlow<Map<Int, List<AiringScheduleItem>>> = _episodesByDay
 
-    private val _currentWeekDates = MutableStateFlow<List<LocalDate>>(emptyList())
-    val currentWeekDates: StateFlow<List<LocalDate>> = _currentWeekDates
+    private val _hasMoreByDay = MutableStateFlow<Map<Int, Boolean>>(emptyMap())
+    val hasMoreByDay: StateFlow<Map<Int, Boolean>> = _hasMoreByDay
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading
 
-    private val _timezone = MutableStateFlow("Asia/Tokyo")
-    val timezone: StateFlow<String> = _timezone
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error
+
+    private val _followedIds = MutableStateFlow<Set<Int>>(emptySet())
+    val followedIds: StateFlow<Set<Int>> = _followedIds
+
+    private val pageByDay = mutableMapOf<Int, Int>()
 
     init {
-        loadWeek()
-    }
-
-    private fun loadWeek() {
+        rebuildDays()
         viewModelScope.launch {
-            val zone = ZoneId.of(_timezone.value)
-            val today = LocalDate.now(zone)
-            val monday = today.minusDays(today.dayOfWeek.value - 1L).plusWeeks(_selectedWeekOffset.value.toLong())
-            
-            val weekDates = (0 until 7).map { monday.plusDays(it.toLong()) }
-            _currentWeekDates.value = weekDates
-
-            // Set selected day to today if in current week, otherwise Monday
-            if (_selectedWeekOffset.value == 0) {
-                _selectedDayIndex.value = today.dayOfWeek.value - 1
-            } else {
-                _selectedDayIndex.value = 0
-            }
-
-            val startOfWeek = monday.atStartOfDay(zone).toInstant().toEpochMilli()
-            val endOfWeek = monday.plusWeeks(1).atStartOfDay(zone).toInstant().toEpochMilli()
-
-            repository.getWeekEpisodes(startOfWeek, endOfWeek).collect { episodes ->
-                val episodesByDay = episodes.groupBy { episode ->
-                    episode.airDate?.let { timestamp ->
-                        java.time.Instant.ofEpochMilli(timestamp).atZone(ZoneId.of(_timezone.value)).toLocalDate()
-                    } ?: monday
-                }
-                _episodesByDay.value = episodesByDay
+            repository.getAllWatchStatuses().collect { statuses ->
+                _followedIds.value = statuses.map { it.animeId }.toSet()
             }
         }
+        loadDay(0)
     }
 
-    fun previousWeek() {
-        _selectedWeekOffset.value -= 1
-        loadWeek()
+    private fun rebuildDays() {
+        val zone = ZoneId.of(_timezone.value)
+        val today = LocalDate.now(zone)
+        _days.value = (0 until 7).map { today.plusDays(it.toLong()) }
     }
 
-    fun nextWeek() {
-        _selectedWeekOffset.value += 1
-        loadWeek()
+    private fun dayBounds(index: Int): Pair<Long, Long> {
+        val zone = ZoneId.of(_timezone.value)
+        val day = _days.value[index]
+        val from = day.atStartOfDay(zone).toEpochSecond()
+        val to = day.plusDays(1).atStartOfDay(zone).toEpochSecond()
+        return from to to
     }
 
-    fun goToToday() {
-        _selectedWeekOffset.value = 0
-        loadWeek()
-    }
-
-    fun setTimezone(timezone: String) {
-        _timezone.value = timezone
-        loadWeek()
+    fun loadDay(index: Int, loadMore: Boolean = false) {
+        viewModelScope.launch {
+            if (!loadMore) {
+                if (_episodesByDay.value.containsKey(index)) return@launch
+                _isLoading.value = true
+            }
+            _error.value = null
+            val (from, to) = dayBounds(index)
+            val page = if (loadMore) (pageByDay[index] ?: 1) + 1 else 1
+            val result = repository.getDaySchedule(from - 1, to, page)
+            result.onSuccess { data ->
+                pageByDay[index] = page
+                val current = if (loadMore) _episodesByDay.value[index].orEmpty() else emptyList()
+                _episodesByDay.value = _episodesByDay.value + (index to (current + data.items))
+                _hasMoreByDay.value = _hasMoreByDay.value + (index to data.hasNextPage)
+            }.onFailure {
+                if (!loadMore) _error.value = it.message
+            }
+            _isLoading.value = false
+        }
     }
 
     fun selectDay(index: Int) {
         _selectedDayIndex.value = index
+        loadDay(index)
     }
 
-    fun getWeekLabel(): String {
-        val dates = _currentWeekDates.value
-        if (dates.isEmpty()) return ""
-        
-        val formatter = DateTimeFormatter.ofPattern("d MMMM", Locale("ar"))
-        val start = dates.first().format(formatter)
-        val end = dates.last().format(formatter)
-        
-        return when (_selectedWeekOffset.value) {
-            0 -> "هذا الأسبوع: $start - $end"
-            -1 -> "الأسبوع الماضي: $start - $end"
-            1 -> "الأسبوع القادم: $start - $end"
-            else -> if (_selectedWeekOffset.value > 0) {
-                "بعد ${_selectedWeekOffset.value} أسابيع: $start - $end"
-            } else {
-                "قبل ${-_selectedWeekOffset.value} أسابيع: $start - $end"
-            }
-        }
+    fun setTimezone(timezone: String) {
+        _timezone.value = timezone
+        rebuildDays()
+        _episodesByDay.value = emptyMap()
+        _hasMoreByDay.value = emptyMap()
+        pageByDay.clear()
+        loadDay(_selectedDayIndex.value)
     }
 
-    fun getDayName(date: LocalDate): String {
-        val formatter = DateTimeFormatter.ofPattern("EEEE", Locale("ar"))
+    /** Short weekday name (Claude HTML weekday:'short'). */
+    fun getDayShortName(date: LocalDate): String {
+        val formatter = DateTimeFormatter.ofPattern("EEE", Locale("ar"))
         return date.format(formatter)
     }
 
-    fun getDayShortName(date: LocalDate): String {
-        val dayOfWeek = date.dayOfWeek
-        return when (dayOfWeek.value) {
-            1 -> "الاثنين"
-            2 -> "الثلاثاء"
-            3 -> "الأربعاء"
-            4 -> "الخميس"
-            5 -> "الجمعة"
-            6 -> "السبت"
-            7 -> "الأحد"
-            else -> ""
+    fun toggleFollow(anime: AnimeEntity) {
+        viewModelScope.launch {
+            repository.toggleFollow(anime)
         }
     }
 
     fun refresh() {
-        viewModelScope.launch {
-            _isLoading.value = true
-            try {
-                // Sync schedule from API would go here
-                loadWeek()
-            } catch (e: Exception) {
-                // Handle error
-            } finally {
-                _isLoading.value = false
-            }
-        }
+        val day = _selectedDayIndex.value
+        _episodesByDay.value = _episodesByDay.value - day
+        pageByDay.remove(day)
+        loadDay(day)
     }
 }
