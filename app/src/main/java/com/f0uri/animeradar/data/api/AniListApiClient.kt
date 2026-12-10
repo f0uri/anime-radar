@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -118,6 +120,294 @@ class AniListApiClient(private val client: OkHttpClient) {
         }
     """.trimIndent()
 
+    // Full media field list, same fields as the other queries (matches Claude HTML fragment F)
+    private val MEDIA_FIELDS = """
+        id
+        title { romaji, english, native }
+        coverImage { large, medium }
+        bannerImage
+        description
+        season
+        seasonYear
+        format
+        status
+        episodes
+        duration
+        startDate { year, month, day }
+        endDate { year, month, day }
+        nextAiringEpisode { episode, airingAt, timeUntilAiring }
+        averageScore
+        popularity
+        genres
+        studios { nodes { name } }
+        source
+        updatedAt
+        isAdult
+    """.trimIndent()
+
+    private val GET_AIRING_TRENDING = """
+        query {
+            Page(perPage: 15) {
+                pageInfo { hasNextPage, lastPage }
+                media(type: ANIME, isAdult: false, status: RELEASING, sort: TRENDING_DESC) {
+                    $MEDIA_FIELDS
+                }
+            }
+        }
+    """.trimIndent()
+
+    private val GET_UPCOMING = """
+        query {
+            Page(perPage: 15) {
+                pageInfo { hasNextPage, lastPage }
+                media(type: ANIME, isAdult: false, status: NOT_YET_RELEASED, sort: POPULARITY_DESC) {
+                    $MEDIA_FIELDS
+                }
+            }
+        }
+    """.trimIndent()
+
+    private val GET_TOP_SCORED = """
+        query {
+            Page(perPage: 10) {
+                pageInfo { hasNextPage, lastPage }
+                media(type: ANIME, isAdult: false, status: RELEASING, sort: SCORE_DESC) {
+                    $MEDIA_FIELDS
+                }
+            }
+        }
+    """.trimIndent()
+
+    private val GET_OLD_ANIME = """
+        query {
+            Page(perPage: 15) {
+                pageInfo { hasNextPage, lastPage }
+                media(type: ANIME, isAdult: false, status: FINISHED, sort: POPULARITY_DESC) {
+                    $MEDIA_FIELDS
+                }
+            }
+        }
+    """.trimIndent()
+
+    private val SEARCH_NETWORK_QUERY = """
+        query (\$search: String) {
+            Page(perPage: 25) {
+                pageInfo { hasNextPage, lastPage }
+                media(type: ANIME, isAdult: false, search: \$search, sort: SEARCH_MATCH) {
+                    $MEDIA_FIELDS
+                }
+            }
+        }
+    """.trimIndent()
+
+    private val GET_DAY_SCHEDULE = """
+        query (\$from: Int, \$to: Int, \$page: Int) {
+            Page(page: \$page, perPage: 50) {
+                pageInfo { hasNextPage }
+                airingSchedules(airingAt_greater: \$from, airingAt_lesser: \$to, sort: TIME) {
+                    airingAt
+                    episode
+                    media {
+                        $MEDIA_FIELDS
+                    }
+                }
+            }
+        }
+    """.trimIndent()
+
+    private val GET_MEDIA_DETAILS = """
+        query (\$id: Int) {
+            Media(id: \$id, type: ANIME) {
+                trailer { id site thumbnail }
+                characters(perPage: 8, sort: ROLE) {
+                    nodes {
+                        name { full }
+                        image { large }
+                        voiceActors { name { full } languageV2 }
+                    }
+                }
+                relations {
+                    edges {
+                        relationType
+                        node { id title { romaji english } coverImage { large } }
+                    }
+                }
+                recommendations(perPage: 10, sort: RATING_DESC) {
+                    nodes {
+                        mediaRecommendation { id title { romaji english } coverImage { large } }
+                    }
+                }
+            }
+        }
+    """.trimIndent()
+
+    /** Advanced filter: genres + season + year (AniList Page.media). */
+    suspend fun filterAnime(genres: List<String>, season: String?, seasonYear: Int?): Result<List<AnimeEntity>> =
+        queryMediaList(
+            GET_FILTERED,
+            mapOf(
+                "genres" to genres.ifEmpty { null },
+                "season" to season,
+                "year" to seasonYear
+            )
+        )
+
+    /** Studio filter: AniList has no studio arg on Page.media, so query the Studio itself. */
+    suspend fun searchByStudio(studio: String): Result<List<AnimeEntity>> {
+        return try {
+            val response = executeQuery(GET_BY_STUDIO, mapOf("studio" to studio))
+            val data = json.decodeFromString<AniListResponse<AniListStudioMediaData>>(response)
+            if (data.errors != null && data.errors!!.isNotEmpty()) {
+                return Result.failure(Exception(data.errors!![0].message))
+            }
+            val mediaList = data.data?.Studio?.media?.nodes ?: emptyList()
+            Result.success(mediaList.filter { !it.isAdult }.map { convertToEntity(it) })
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /** One trending page (used by "ماذا أشاهد؟" to pick a random anime). */
+    suspend fun getTrendingPage(page: Int, perPage: Int = 20): Result<List<AnimeEntity>> =
+        queryMediaList(GET_TRENDING, mapOf("page" to page, "perPage" to perPage))
+
+    /** Rich details: trailer, top characters, PREQUEL/SEQUEL relations, recommendations. */
+    suspend fun getMediaDetails(id: Int): Result<MediaRichDetails> {
+        return try {
+            val response = executeQuery(GET_MEDIA_DETAILS, mapOf("id" to id))
+            val data = json.decodeFromString<AniListResponse<AniListMediaDetailsData>>(response)
+            if (data.errors != null && data.errors!!.isNotEmpty()) {
+                return Result.failure(Exception(data.errors!![0].message))
+            }
+            val media = data.data?.Media
+                ?: return Result.failure(Exception("لم يتم العثور على الأنمي"))
+            val characters = (media.characters?.nodes ?: emptyList()).map { character ->
+                val va = character.voiceActors.firstOrNull { it.languageV2 == "Arabic" }
+                    ?: character.voiceActors.firstOrNull { it.languageV2 == "Japanese" }
+                    ?: character.voiceActors.firstOrNull()
+                CharacterInfo(
+                    name = character.name.full ?: "",
+                    imageUrl = character.image?.large,
+                    voiceActor = va?.name?.full
+                )
+            }.filter { it.name.isNotEmpty() }
+            val relations = (media.relations?.edges ?: emptyList())
+                .filter { it.relationType == "PREQUEL" || it.relationType == "SEQUEL" }
+                .mapNotNull { edge ->
+                    val node = edge.node ?: return@mapNotNull null
+                    RelatedAnime(
+                        id = node.id,
+                        relationType = edge.relationType ?: "",
+                        title = node.title.english?.takeIf { it.isNotBlank() } ?: node.title.romaji,
+                        coverUrl = node.coverImage.large
+                    )
+                }
+            val similar = (media.recommendations?.nodes ?: emptyList())
+                .mapNotNull { it.mediaRecommendation }
+                .map {
+                    SimilarAnime(
+                        id = it.id,
+                        title = it.title.english?.takeIf { t -> t.isNotBlank() } ?: it.title.romaji,
+                        coverUrl = it.coverImage.large
+                    )
+                }
+            Result.success(
+                MediaRichDetails(
+                    trailerId = media.trailer?.id,
+                    trailerSite = media.trailer?.site,
+                    trailerThumbnail = media.trailer?.thumbnail,
+                    characters = characters,
+                    relations = relations,
+                    similar = similar
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /** Runs a Page.media query and returns the converted entities, or a failure. */
+    private suspend fun queryMediaList(query: String, variables: Map<String, Any?>): Result<List<AnimeEntity>> {
+        return try {
+            val response = executeQuery(query, variables)
+            val data = json.decodeFromString<AniListResponse<AniListData>>(response)
+            if (data.errors != null && data.errors!!.isNotEmpty()) {
+                return Result.failure(Exception(data.errors!![0].message))
+            }
+            val mediaList = data.data?.Page?.media ?: emptyList()
+            Result.success(mediaList.filter { !it.isAdult }.map { convertToEntity(it) })
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /** Releasing now, most trending first (Claude home section 1). */
+    suspend fun getAiringTrending(): Result<List<AnimeEntity>> =
+        queryMediaList(GET_AIRING_TRENDING, emptyMap())
+
+    /** Not yet released, most popular first (Claude home section 2). */
+    suspend fun getUpcoming(): Result<List<AnimeEntity>> =
+        queryMediaList(GET_UPCOMING, emptyMap())
+
+    /** Releasing now, best scored first (Claude home section 3). */
+    suspend fun getTopScored(): Result<List<AnimeEntity>> =
+        queryMediaList(GET_TOP_SCORED, emptyMap())
+
+    /** Finished anime, most popular first (home section 4: old anime). */
+    suspend fun getOldAnime(): Result<List<AnimeEntity>> =
+        queryMediaList(GET_OLD_ANIME, emptyMap())
+
+    /** Network search, best match first (Claude search, 25 results). */
+    suspend fun searchNetwork(query: String): Result<List<AnimeEntity>> =
+        queryMediaList(SEARCH_NETWORK_QUERY, mapOf("search" to query))
+
+    private val GET_FILTERED = """
+        query (\$genres: [String], \$season: MediaSeason, \$year: Int) {
+            Page(perPage: 25) {
+                pageInfo { hasNextPage, lastPage }
+                media(type: ANIME, isAdult: false, genre_in: \$genres, season: \$season, seasonYear: \$year, sort: POPULARITY_DESC) {
+                    $MEDIA_FIELDS
+                }
+            }
+        }
+    """.trimIndent()
+
+    private val GET_BY_STUDIO = """
+        query (\$studio: String) {
+            Studio(search: \$studio) {
+                media(perPage: 25, sort: POPULARITY_DESC) {
+                    pageInfo { hasNextPage lastPage }
+                    nodes {
+                        $MEDIA_FIELDS
+                    }
+                }
+            }
+        }
+    """.trimIndent()
+
+    /** One page of the airing schedule for a day window (unix seconds, exclusive bounds). */
+    suspend fun getDaySchedule(fromSec: Long, toSec: Long, page: Int): Result<DayScheduleResult> {
+        return try {
+            val variables = mapOf(
+                "from" to fromSec.toInt(),
+                "to" to toSec.toInt(),
+                "page" to page
+            )
+            val response = executeQuery(GET_DAY_SCHEDULE, variables)
+            val data = json.decodeFromString<AniListResponse<AniListDayScheduleData>>(response)
+            if (data.errors != null && data.errors!!.isNotEmpty()) {
+                return Result.failure(Exception(data.errors!![0].message))
+            }
+            val pageData = data.data?.Page
+            val items = (pageData?.airingSchedules ?: emptyList())
+                .filter { !it.media.isAdult }
+                .map { AiringScheduleItem(it.airingAt, it.episode, convertToEntity(it.media)) }
+            Result.success(DayScheduleResult(items, pageData?.pageInfo?.hasNextPage ?: false))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun searchAnime(query: String, page: Int = 1, perPage: Int = 20): Flow<Result<List<AnimeEntity>>> = flow {
         try {
             val variables = mapOf(
@@ -206,16 +496,20 @@ class AniListApiClient(private val client: OkHttpClient) {
         }
     }
 
-    private suspend fun executeQuery(query: String, variables: Map<String, Any>): String {
+    private suspend fun executeQuery(query: String, variables: Map<String, Any?>): String {
         val jsonObject = buildJsonObject {
             put("query", query)
             putJsonObject("variables") {
                 variables.forEach { (key, value) ->
                     when (value) {
+                        null -> put(key, JsonNull)
                         is String -> put(key, value)
                         is Int -> put(key, value)
                         is Long -> put(key, value)
                         is Boolean -> put(key, value)
+                        is List<*> -> put(key, buildJsonArray {
+                            value.forEach { item -> add(item.toString()) }
+                        })
                         else -> put(key, value.toString())
                     }
                 }
