@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -22,10 +23,10 @@ class AniListApiClient(private val client: OkHttpClient) {
     private val mediaType = "application/json".toMediaType()
 
     private val SEARCH_QUERY = """
-        query (\$search: String, \$page: Int, \$perPage: Int) {
-            Page(page: \$page, perPage: \$perPage) {
+        query (${'$'}search: String, ${'$'}page: Int, ${'$'}perPage: Int) {
+            Page(page: ${'$'}page, perPage: ${'$'}perPage) {
                 pageInfo { hasNextPage, lastPage }
-                media(search: \$search, type: ANIME, sort: [POPULARITY_DESC]) {
+                media(search: ${'$'}search, type: ANIME, sort: [POPULARITY_DESC]) {
                     id
                     title { romaji, english, native }
                     coverImage { large, medium }
@@ -52,8 +53,8 @@ class AniListApiClient(private val client: OkHttpClient) {
     """.trimIndent()
 
     private val GET_MEDIA_QUERY = """
-        query (\$id: Int) {
-            Media(id: \$id, type: ANIME) {
+        query (${'$'}id: Int) {
+            Media(id: ${'$'}id, type: ANIME) {
                 id
                 title { romaji, english, native }
                 coverImage { large, medium }
@@ -79,8 +80,8 @@ class AniListApiClient(private val client: OkHttpClient) {
     """.trimIndent()
 
     private val GET_AIRING_SCHEDULE = """
-        query (\$id: Int) {
-            Media(id: \$id, type: ANIME) {
+        query (${'$'}id: Int) {
+            Media(id: ${'$'}id, type: ANIME) {
                 id
                 airingSchedule(notYetAired: true, perPage: 50) {
                     nodes { episode, airingAt, timeUntilAiring }
@@ -91,8 +92,8 @@ class AniListApiClient(private val client: OkHttpClient) {
     """.trimIndent()
 
     private val GET_TRENDING = """
-        query (\$page: Int, \$perPage: Int) {
-            Page(page: \$page, perPage: \$perPage) {
+        query (${'$'}page: Int, ${'$'}perPage: Int) {
+            Page(page: ${'$'}page, perPage: ${'$'}perPage) {
                 pageInfo { hasNextPage, lastPage }
                 media(type: ANIME, sort: [TRENDING_DESC, POPULARITY_DESC]) {
                     id
@@ -190,10 +191,10 @@ class AniListApiClient(private val client: OkHttpClient) {
     """.trimIndent()
 
     private val SEARCH_NETWORK_QUERY = """
-        query (\$search: String) {
+        query (${'$'}search: String) {
             Page(perPage: 25) {
                 pageInfo { hasNextPage, lastPage }
-                media(type: ANIME, isAdult: false, search: \$search, sort: SEARCH_MATCH) {
+                media(type: ANIME, isAdult: false, search: ${'$'}search, sort: SEARCH_MATCH) {
                     $MEDIA_FIELDS
                 }
             }
@@ -201,10 +202,10 @@ class AniListApiClient(private val client: OkHttpClient) {
     """.trimIndent()
 
     private val GET_DAY_SCHEDULE = """
-        query (\$from: Int, \$to: Int, \$page: Int) {
-            Page(page: \$page, perPage: 50) {
+        query (${'$'}from: Int, ${'$'}to: Int, ${'$'}page: Int) {
+            Page(page: ${'$'}page, perPage: 50) {
                 pageInfo { hasNextPage }
-                airingSchedules(airingAt_greater: \$from, airingAt_lesser: \$to, sort: TIME) {
+                airingSchedules(airingAt_greater: ${'$'}from, airingAt_lesser: ${'$'}to, sort: TIME) {
                     airingAt
                     episode
                     media {
@@ -216,8 +217,8 @@ class AniListApiClient(private val client: OkHttpClient) {
     """.trimIndent()
 
     private val GET_MEDIA_DETAILS = """
-        query (\$id: Int) {
-            Media(id: \$id, type: ANIME) {
+        query (${'$'}id: Int) {
+            Media(id: ${'$'}id, type: ANIME) {
                 trailer { id site thumbnail }
                 characters(perPage: 8, sort: ROLE) {
                     nodes {
@@ -362,10 +363,10 @@ class AniListApiClient(private val client: OkHttpClient) {
         queryMediaList(SEARCH_NETWORK_QUERY, mapOf("search" to query))
 
     private val GET_FILTERED = """
-        query (\$genres: [String], \$season: MediaSeason, \$year: Int) {
+        query (${'$'}genres: [String], ${'$'}season: MediaSeason, ${'$'}year: Int) {
             Page(perPage: 25) {
                 pageInfo { hasNextPage, lastPage }
-                media(type: ANIME, isAdult: false, genre_in: \$genres, season: \$season, seasonYear: \$year, sort: POPULARITY_DESC) {
+                media(type: ANIME, isAdult: false, genre_in: ${'$'}genres, season: ${'$'}season, seasonYear: ${'$'}year, sort: POPULARITY_DESC) {
                     $MEDIA_FIELDS
                 }
             }
@@ -373,8 +374,8 @@ class AniListApiClient(private val client: OkHttpClient) {
     """.trimIndent()
 
     private val GET_BY_STUDIO = """
-        query (\$studio: String) {
-            Studio(search: \$studio) {
+        query (${'$'}studio: String) {
+            Studio(search: ${'$'}studio) {
                 media(perPage: 25, sort: POPULARITY_DESC) {
                     pageInfo { hasNextPage lastPage }
                     nodes {
@@ -508,7 +509,7 @@ class AniListApiClient(private val client: OkHttpClient) {
                         is Long -> put(key, value)
                         is Boolean -> put(key, value)
                         is List<*> -> put(key, buildJsonArray {
-                            value.forEach { item -> add(item.toString()) }
+                            value.forEach { item -> add(JsonPrimitive(item.toString())) }
                         })
                         else -> put(key, value.toString())
                     }
