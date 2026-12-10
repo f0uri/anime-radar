@@ -106,7 +106,7 @@ dependencies {
     // Compose
     implementation(platform(libs.compose.bom))
     implementation(libs.material3)
-    implementation(libs.material.icons.core)
+    implementation(libs.material.icons.extended)
 
     // Room
     implementation(libs.room.runtime)
