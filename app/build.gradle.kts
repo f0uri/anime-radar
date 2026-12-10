@@ -14,10 +14,19 @@ android {
         applicationId = "com.f0uri.animeradar"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         vectorDrawables {
             useSupportLibrary = true
+        }
+        // Arabic-only UI: strip other locales' string resources from libraries
+        resConfigs("ar")
+        // Tecno Spark 40 Pro is arm64. ML Kit translate ships a ~16 MB native
+        // lib per ABI (4 ABIs = ~62 MB uncompressed in the APK) — keep only
+        // arm64 to drop the other three ABIs (~46 MB). No other dependency
+        // bundles native libs, so this is a no-op for them.
+        ndk {
+            abiFilters("arm64-v8a")
         }
     }
 
@@ -42,12 +51,29 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file(System.getenv("KEYSTORE_PATH") ?: "sukun-release.keystore")
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("KEY_ALIAS")
+            keyPassword = System.getenv("KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         debug {
             isDebuggable = true
             isMinifyEnabled = false
         }
         release {
+            // Fixed keystore in CI (env vars from GitHub secrets SUKUN_*).
+            // Local builds without those env vars fall back to the debug key
+            // so they keep working; CI always sets the env vars.
+            signingConfig = if (System.getenv("KEYSTORE_PATH") != null && System.getenv("KEYSTORE_PASSWORD") != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -80,7 +106,7 @@ dependencies {
     // Compose
     implementation(platform(libs.compose.bom))
     implementation(libs.material3)
-    implementation(libs.material.icons.extended)
+    implementation(libs.material.icons.core)
 
     // Room
     implementation(libs.room.runtime)
@@ -96,7 +122,7 @@ dependencies {
 
     // OkHttp
     implementation(libs.okhttp)
-    implementation(libs.okhttp.logging)
+    debugImplementation(libs.okhttp.logging)
 
     // Coroutines
     implementation(libs.coroutines.core)
@@ -110,10 +136,6 @@ dependencies {
 
     // Navigation
     implementation(libs.navigation.compose)
-
-    // Paging
-    implementation(libs.paging.runtime)
-    implementation(libs.paging.compose)
 
     // Desugar
     coreLibraryDesugaring(libs.core.library.desugaring)

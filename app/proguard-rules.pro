@@ -19,5 +19,17 @@
 # Coil
 -keep class coil3.** { *; }
 
+# WorkManager workers are instantiated by reflection via WorkerFactory
+-keep class * extends androidx.work.ListenableWorker { <init>(...); }
+
+# App @Serializable models (AniList/Jikan) — keep fields + generated serializers
+-keep class com.f0uri.animeradar.data.api.** { *; }
+
+# Room entities and DAOs
+-keep class com.f0uri.animeradar.data.db.** { *; }
+
+# ML Kit on-device translation API surface (Translator, options, model manager)
+-keep class com.google.mlkit.nl.translate.** { *; }
+
 # Prevent removal of classes used via reflection for JSON parsing
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
