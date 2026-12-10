@@ -1,9 +1,9 @@
 [versions]
 agp = "8.7.3"
 kotlin = "2.0.21"
-compileSdk = 35
-minSdk = 26
-targetSdk = 35
+compileSdk = "35"
+minSdk = "26"
+targetSdk = "35"
 
 # Core Android
 core-ktx = "1.13.1"
