@@ -1,24 +1,57 @@
 package com.f0uri.animeradar.ui
 
+import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -26,29 +59,29 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.f0uri.animeradar.data.api.AniListApiClient
 import com.f0uri.animeradar.data.api.JikanApiClient
 import com.f0uri.animeradar.data.db.AnimeDatabase
 import com.f0uri.animeradar.data.repository.AnimeRepository
-import com.f0uri.animeradar.ui.details.AnimeDetailsScreen
+import com.f0uri.animeradar.sync.SyncWorker
+import com.f0uri.animeradar.ui.details.AnimeDetailsSheet
 import com.f0uri.animeradar.ui.home.HomeScreen
 import com.f0uri.animeradar.ui.home.HomeViewModel
 import com.f0uri.animeradar.ui.library.LibraryScreen
 import com.f0uri.animeradar.ui.library.LibraryViewModel
-import com.f0uri.animeradar.ui.notifications.NotificationsScreen
-import com.f0uri.animeradar.ui.notifications.NotificationsViewModel
 import com.f0uri.animeradar.ui.schedule.ScheduleScreen
 import com.f0uri.animeradar.ui.schedule.ScheduleViewModel
 import com.f0uri.animeradar.ui.settings.SettingsScreen
 import com.f0uri.animeradar.ui.settings.SettingsViewModel
-import com.f0uri.animeradar.ui.theme.NaghmaTheme
 import com.f0uri.animeradar.ui.theme.NaghmaFloatingTabBar
+import com.f0uri.animeradar.ui.theme.NaghmaTheme
 import com.f0uri.animeradar.ui.theme.TabItem
 import com.f0uri.animeradar.ui.theme.naghmaColors
-import com.f0uri.animeradar.sync.SyncWorker
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import android.os.Build
+import com.f0uri.animeradar.ui.theme.tapClickable
+import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
 
 class MainActivity : ComponentActivity() {
@@ -56,18 +89,24 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            NaghmaTheme(darkTheme = false) {
-                AnimeRadarApp()
-            }
+            AnimeRadarApp()
         }
     }
 }
+
+/** Island banner payload (Claude HTML .isl). */
+private data class IslandData(
+    val title: String,
+    val subtitle: String,
+    val coverUrl: String?,
+    val animeId: Int
+)
 
 @Composable
 fun AnimeRadarApp() {
     val navController = rememberNavController()
     val context = LocalContext.current
-    
+
     // Create dependencies
     val database = remember { AnimeDatabase.getDatabase(context) }
     val httpClient = remember { OkHttpClient.Builder().build() }
@@ -76,181 +115,281 @@ fun AnimeRadarApp() {
     val repository = remember { AnimeRepository(database, anilistClient, jikanClient) }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
+    LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
         SyncWorker.schedulePeriodicSync(context)
+        // Exact-alarm engine + daily morning summary (work even when closed)
+        try {
+            com.f0uri.animeradar.notification.AlarmScheduler.scheduleAllFromDb(context)
+        } catch (e: Exception) {
+        }
+        try {
+            com.f0uri.animeradar.sync.MorningSummaryWorker.schedule(context)
+        } catch (e: Exception) {
+        }
+        try {
+            com.f0uri.animeradar.widget.TodayWidgetProvider.updateAll(context)
+        } catch (e: Exception) {
+        }
     }
 
-    // Track dark mode state (this would be from SettingsViewModel in real app)
-    var isDarkTheme by remember { mutableStateOf(false) }
+    // Theme state, hoisted here so the header toggle flips it (Claude HTML #tg)
+    val prefs = remember { context.getSharedPreferences("anime_radar_settings", Context.MODE_PRIVATE) }
+    var isDarkTheme by remember { mutableStateOf(prefs.getBoolean("dark_mode", false)) }
+    val settingsViewModel: SettingsViewModel = viewModel(
+        factory = viewModelFactory { initializer { SettingsViewModel(context) } }
+    )
+    val notificationsEnabled by settingsViewModel.notificationsEnabled.collectAsState()
+    val onThemeToggle: () -> Unit = {
+        isDarkTheme = !isDarkTheme
+        settingsViewModel.setDarkMode(isDarkTheme)
+    }
+
+    // Details bottom sheet + island banner state
+    // Cold start from a notification/widget tap opens that anime's details.
+    val launchAnimeId = (context as? ComponentActivity)?.intent
+        ?.getIntExtra("anime_id", 0)?.takeIf { it != 0 }
+    var selectedAnimeId by remember { mutableStateOf<Int?>(launchAnimeId) }
+    var island by remember { mutableStateOf<IslandData?>(null) }
+    LaunchedEffect(island) {
+        if (island != null) {
+            delay(7000)
+            island = null
+        }
+    }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    val colors = naghmaColors()
-    
+    // Exactly 3 tabs (Claude HTML .bar): الأنمي / الجدول / متابعاتي
     val tabs = listOf(
-        TabItem("الرئيسية") { tint ->
-            androidx.compose.material3.Icon(
-                imageVector = androidx.compose.material.icons.Icons.Filled.Home,
-                contentDescription = "الرئيسية",
+        TabItem("الأنمي") { tint ->
+            Icon(
+                imageVector = Icons.Filled.Home,
+                contentDescription = "الأنمي",
                 tint = tint,
-                modifier = androidx.compose.ui.Modifier.size(24.dp)
-            )
-        },
-        TabItem("أنمياتي") { tint ->
-            androidx.compose.material3.Icon(
-                imageVector = androidx.compose.material.icons.Icons.Filled.List,
-                contentDescription = "أنمياتي",
-                tint = tint,
-                modifier = androidx.compose.ui.Modifier.size(24.dp)
+                modifier = Modifier.size(24.dp)
             )
         },
         TabItem("الجدول") { tint ->
-            androidx.compose.material3.Icon(
-                imageVector = androidx.compose.material.icons.Icons.Filled.CalendarToday,
+            Icon(
+                imageVector = Icons.Filled.CalendarToday,
                 contentDescription = "الجدول",
                 tint = tint,
-                modifier = androidx.compose.ui.Modifier.size(24.dp)
+                modifier = Modifier.size(24.dp)
             )
         },
-        TabItem("الإشعارات") { tint ->
-            androidx.compose.material3.Icon(
-                imageVector = androidx.compose.material.icons.Icons.Filled.Notifications,
-                contentDescription = "الإشعارات",
+        TabItem("متابعاتي") { tint ->
+            Icon(
+                imageVector = Icons.Filled.Notifications,
+                contentDescription = "متابعاتي",
                 tint = tint,
-                modifier = androidx.compose.ui.Modifier.size(24.dp)
-            )
-        },
-        TabItem("الإعدادات") { tint ->
-            androidx.compose.material3.Icon(
-                imageVector = androidx.compose.material.icons.Icons.Filled.Settings,
-                contentDescription = "الإعدادات",
-                tint = tint,
-                modifier = androidx.compose.ui.Modifier.size(24.dp)
+                modifier = Modifier.size(24.dp)
             )
         }
     )
 
     val selectedIndex = when (currentRoute) {
         "home" -> 0
-        "library" -> 1
-        "schedule" -> 2
-        "notifications" -> 3
-        "settings" -> 4
+        "schedule" -> 1
+        "library" -> 2
         else -> 0
     }
 
-    // Hide tab bar on details screen
-    val showTabBar = currentRoute != "details/{animeId}"
+    // Hide tab bar on the settings screen
+    val showTabBar = currentRoute != "settings"
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = colors.bg,
-        bottomBar = {
-            if (showTabBar) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color.Transparent)
-                        .padding(bottom = 14.dp)
+    NaghmaTheme(darkTheme = isDarkTheme) {
+        val colors = naghmaColors()
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = colors.bg,
+            bottomBar = {
+                if (showTabBar) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color.Transparent)
+                            .padding(bottom = 14.dp)
+                    ) {
+                        NaghmaFloatingTabBar(
+                            selectedIndex = selectedIndex,
+                            onTabSelected = { index ->
+                                val route = when (index) {
+                                    0 -> "home"
+                                    1 -> "schedule"
+                                    2 -> "library"
+                                    else -> "home"
+                                }
+                                navController.navigate(route) {
+                                    popUpTo("home") { inclusive = false }
+                                    launchSingleTop = true
+                                }
+                            },
+                            tabs = tabs
+                        )
+                    }
+                }
+            },
+            snackbarHost = {
+                SnackbarHost(hostState = remember { SnackbarHostState() })
+            }
+        ) { paddingValues ->
+            Box(modifier = Modifier.fillMaxSize()) {
+                NavHost(
+                    navController = navController,
+                    startDestination = "home",
+                    modifier = Modifier.padding(paddingValues)
                 ) {
-                    NaghmaFloatingTabBar(
-                        selectedIndex = selectedIndex,
-                        onTabSelected = { index ->
-                            val route = when (index) {
-                                0 -> "home"
-                                1 -> "library"
-                                2 -> "schedule"
-                                3 -> "notifications"
-                                4 -> "settings"
-                                else -> "home"
+                    composable("home") {
+                        val viewModel: HomeViewModel = viewModel(factory = viewModelFactory { initializer { HomeViewModel(repository) } })
+                        HomeScreen(
+                            viewModel = viewModel,
+                            isDarkTheme = isDarkTheme,
+                            onThemeToggle = onThemeToggle,
+                            onSettingsClick = { navController.navigate("settings") },
+                            onAnimeClick = { animeId -> selectedAnimeId = animeId }
+                        )
+                    }
+
+                    composable("schedule") {
+                        val viewModel: ScheduleViewModel = viewModel(factory = viewModelFactory { initializer { ScheduleViewModel(repository) } })
+                        ScheduleScreen(
+                            viewModel = viewModel,
+                            isDarkTheme = isDarkTheme,
+                            onThemeToggle = onThemeToggle,
+                            onSettingsClick = { navController.navigate("settings") },
+                            onAnimeClick = { animeId -> selectedAnimeId = animeId }
+                        )
+                    }
+
+                    composable("library") {
+                        val viewModel: LibraryViewModel = viewModel(factory = viewModelFactory { initializer { LibraryViewModel(repository) } })
+                        val notificationOffsetMinutes by settingsViewModel.notificationOffsetMinutes.collectAsState()
+                        LibraryScreen(
+                            viewModel = viewModel,
+                            isDarkTheme = isDarkTheme,
+                            onThemeToggle = onThemeToggle,
+                            onSettingsClick = { navController.navigate("settings") },
+                            notificationsEnabled = notificationsEnabled,
+                            onNotificationsToggle = { settingsViewModel.setNotificationsEnabled(it) },
+                            notificationOffsetMinutes = notificationOffsetMinutes,
+                            onNotificationOffsetChange = { settingsViewModel.setNotificationOffsetMinutes(it) },
+                            onTestNotification = {
+                                island = IslandData(
+                                    title = "إشعار تجريبي",
+                                    subtitle = "الحلقة 1 متاحة الآن",
+                                    coverUrl = null,
+                                    animeId = 0
+                                )
+                            },
+                            onAnimeClick = { animeId -> selectedAnimeId = animeId }
+                        )
+                    }
+
+                    composable("settings") {
+                        SettingsScreen(
+                            viewModel = settingsViewModel,
+                            onThemeChanged = { isDark -> isDarkTheme = isDark }
+                        )
+                    }
+                }
+
+                // Island banner (Claude HTML .isl): fixed black pill at the top
+                val islandData = island
+                AnimatedVisibility(
+                    visible = islandData != null,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 10.dp),
+                    enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
+                    exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut()
+                ) {
+                    if (islandData != null) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth(0.92f)
+                                .widthIn(max = 372.dp)
+                                .height(68.dp)
+                                .tapClickable {
+                                    island = null
+                                    if (islandData.animeId != 0) {
+                                        selectedAnimeId = islandData.animeId
+                                    }
+                                },
+                            shape = RoundedCornerShape(40.dp),
+                            color = Color.Black,
+                            shadowElevation = 8.dp
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(start = 12.dp, end = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (islandData.coverUrl != null) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(LocalContext.current)
+                                            .data(islandData.coverUrl)
+                                            .crossfade(true)
+                                            .build(),
+                                        contentDescription = islandData.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(46.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(colors.fill)
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(46.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(Color(0xFF2C2C2E))
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = islandData.title,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 15.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = islandData.subtitle,
+                                        color = Color.White.copy(alpha = 0.65f),
+                                        fontSize = 13.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Filled.Notifications,
+                                    contentDescription = null,
+                                    tint = Color(0xFF34C759),
+                                    modifier = Modifier.size(24.dp)
+                                )
                             }
-                            navController.navigate(route) {
-                                popUpTo("home") { inclusive = false }
-                                launchSingleTop = true
-                            }
-                        },
-                        tabs = tabs
-                    )
+                        }
+                    }
                 }
             }
-        },
-        snackbarHost = {
-            SnackbarHost(hostState = remember { SnackbarHostState() })
         }
-    ) { paddingValues ->
-        NavHost(
-            navController = navController,
-            startDestination = "home",
-            modifier = Modifier.padding(paddingValues)
-        ) {
-            composable("home") {
-                val viewModel: HomeViewModel = viewModel(factory = viewModelFactory { initializer { HomeViewModel(repository) } })
-                HomeScreen(
-                    viewModel = viewModel,
-                    onAnimeClick = { animeId ->
-                        navController.navigate("details/$animeId")
-                    },
-                    onSeeAllNotifications = {
-                        navController.navigate("notifications")
-                    },
-                    onSeeAllFavorites = {
-                        navController.navigate("library")
-                    }
-                )
-            }
-            
-            composable("library") {
-                val viewModel: LibraryViewModel = viewModel(factory = viewModelFactory { initializer { LibraryViewModel(repository) } })
-                LibraryScreen(
-                    viewModel = viewModel,
-                    onAnimeClick = { animeId ->
-                        navController.navigate("details/$animeId")
-                    }
-                )
-            }
-            
-            composable("schedule") {
-                val viewModel: ScheduleViewModel = viewModel(factory = viewModelFactory { initializer { ScheduleViewModel(repository) } })
-                ScheduleScreen(
-                    viewModel = viewModel,
-                    onAnimeClick = { animeId ->
-                        navController.navigate("details/$animeId")
-                    }
-                )
-            }
-            
-            composable("details/{animeId}") { backStackEntry ->
-                val animeId = backStackEntry.arguments?.getString("animeId")?.toIntOrNull() ?: 0
-                AnimeDetailsScreen(
-                    animeId = animeId,
-                    repository = repository,
-                    onBackClick = { navController.popBackStack() }
-                )
-            }
-            
-            composable("notifications") {
-                val viewModel: NotificationsViewModel = viewModel(factory = viewModelFactory { initializer { NotificationsViewModel(repository) } })
-                NotificationsScreen(
-                    viewModel = viewModel,
-                    onAnimeClick = { animeId ->
-                        navController.navigate("details/$animeId")
-                    }
-                )
-            }
-            
-            composable("settings") {
-                val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory { initializer { SettingsViewModel(context) } })
-                SettingsScreen(
-                    viewModel = viewModel,
-                    onThemeChanged = { isDark ->
-                        isDarkTheme = isDark
-                    }
-                )
-            }
+
+        // Details bottom sheet (Claude HTML .sheet)
+        val detailsId = selectedAnimeId
+        if (detailsId != null) {
+            AnimeDetailsSheet(
+                animeId = detailsId,
+                repository = repository,
+                onDismiss = { selectedAnimeId = null },
+                onAnimeClick = { selectedAnimeId = it }
+            )
         }
     }
 }
