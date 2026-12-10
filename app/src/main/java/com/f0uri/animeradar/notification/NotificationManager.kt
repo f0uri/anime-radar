@@ -7,7 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
-import com.f0uri.animeradar.MainActivity
+import com.f0uri.animeradar.ui.MainActivity
 import com.f0uri.animeradar.data.db.NotificationEntity
 
 class NotificationManager(private val context: Context) {
@@ -50,8 +50,18 @@ class NotificationManager(private val context: Context) {
             description = "إشعارات بتحديثات التطبيق"
             setShowBadge(true)
         }
+
+        // Daily morning summary channel
+        val summaryChannel = NotificationChannel(
+            CHANNEL_DAILY_SUMMARY,
+            "الملخص اليومي",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "ملخص صباحي بحلقات اليوم"
+            setShowBadge(true)
+        }
         
-        notificationManager.createNotificationChannels(listOf(episodeChannel, expectedChannel, updateChannel))
+        notificationManager.createNotificationChannels(listOf(episodeChannel, expectedChannel, updateChannel, summaryChannel))
     }
 
     fun showEpisodeNotification(notification: NotificationEntity) {
@@ -130,6 +140,57 @@ class NotificationManager(private val context: Context) {
         notificationManager.cancel(notificationId)
     }
 
+    /** Posted by the exact-alarm receiver when a followed episode airs. */
+    fun showEpisodeAired(animeId: Int, episode: Int, title: String) {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            putExtra("anime_id", animeId)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            animeId,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val message = "الحلقة $episode من $title متاحة الآن"
+        val builder = NotificationCompat.Builder(context, CHANNEL_EPISODE_RELEASED)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("الحلقة $episode متاحة الآن")
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .setShowWhen(true)
+            .setWhen(System.currentTimeMillis())
+        notificationManager.notify(animeId * 1000 + episode, builder.build())
+    }
+
+    /** One daily notification at 08:00 listing today's episodes. */
+    fun showMorningSummary(lines: List<String>) {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_SUMMARY_ID,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val body = lines.joinToString("\n")
+        val builder = NotificationCompat.Builder(context, CHANNEL_DAILY_SUMMARY)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("حلقات اليوم (${lines.size})")
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .setShowWhen(true)
+            .setWhen(System.currentTimeMillis())
+        notificationManager.notify(NOTIFICATION_SUMMARY_ID, builder.build())
+    }
+
     fun cancelAllNotifications() {
         notificationManager.cancelAll()
     }
@@ -138,6 +199,8 @@ class NotificationManager(private val context: Context) {
         private const val CHANNEL_EPISODE_RELEASED = "episode_released"
         private const val CHANNEL_EPISODE_EXPECTED = "episode_expected"
         private const val CHANNEL_APP_UPDATE = "app_update"
+        private const val CHANNEL_DAILY_SUMMARY = "daily_summary"
         private const val NOTIFICATION_UPDATE_ID = 9999
+        private const val NOTIFICATION_SUMMARY_ID = 9001
     }
 }
