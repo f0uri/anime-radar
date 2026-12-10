@@ -47,6 +47,12 @@ class SettingsViewModel(private val context: Context) : ViewModel() {
     private val _tapSoundEnabled = MutableStateFlow(prefs.getBoolean("tap_sound_enabled", true))
     val tapSoundEnabled: StateFlow<Boolean> = _tapSoundEnabled
 
+    private val _notificationOffsetMinutes = MutableStateFlow(prefs.getInt("notification_offset_minutes", 0))
+    val notificationOffsetMinutes: StateFlow<Int> = _notificationOffsetMinutes
+
+    private val _morningSummaryEnabled = MutableStateFlow(prefs.getBoolean("morning_summary_enabled", true))
+    val morningSummaryEnabled: StateFlow<Boolean> = _morningSummaryEnabled
+
     private val _updateState = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val updateState: StateFlow<UpdateState> = _updateState
 
@@ -102,6 +108,29 @@ class SettingsViewModel(private val context: Context) : ViewModel() {
     fun setTapSoundEnabled(enabled: Boolean) {
         _tapSoundEnabled.value = enabled
         prefs.edit().putBoolean("tap_sound_enabled", enabled).apply()
+    }
+
+    /** 0 = at airing, 10 or 30 = minutes before. Re-schedules every alarm. */
+    fun setNotificationOffsetMinutes(minutes: Int) {
+        val value = when (minutes) {
+            10, 30 -> minutes
+            else -> 0
+        }
+        _notificationOffsetMinutes.value = value
+        prefs.edit().putInt("notification_offset_minutes", value).apply()
+        viewModelScope.launch {
+            com.f0uri.animeradar.notification.AlarmScheduler.scheduleAllFromDb(context)
+        }
+    }
+
+    fun setMorningSummaryEnabled(enabled: Boolean) {
+        _morningSummaryEnabled.value = enabled
+        prefs.edit().putBoolean("morning_summary_enabled", enabled).apply()
+        if (enabled) {
+            com.f0uri.animeradar.sync.MorningSummaryWorker.schedule(context)
+        } else {
+            com.f0uri.animeradar.sync.MorningSummaryWorker.cancel(context)
+        }
     }
 
     fun getReminderTimeString(): String {

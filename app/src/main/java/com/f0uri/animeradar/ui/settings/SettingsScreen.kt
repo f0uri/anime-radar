@@ -59,6 +59,8 @@ fun SettingsScreen(
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
     val autoUpdate by viewModel.autoUpdate.collectAsState()
     val tapSoundEnabled by viewModel.tapSoundEnabled.collectAsState()
+    val notificationOffsetMinutes by viewModel.notificationOffsetMinutes.collectAsState()
+    val morningSummaryEnabled by viewModel.morningSummaryEnabled.collectAsState()
     val darkMode by viewModel.darkMode.collectAsState()
     val timezone by viewModel.timezone.collectAsState()
     val language by viewModel.language.collectAsState()
@@ -69,6 +71,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     
     var showTimezoneDialog by remember { mutableStateOf(false) }
+    var showOffsetDialog by remember { mutableStateOf(false) }
     var showReminderDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showUpdateCard by remember { mutableStateOf(false) }
@@ -339,6 +342,27 @@ fun SettingsScreen(
                 }
                 
                 NaghmaRow(
+                    title = "وقت التنبيه",
+                    subtitle = "متى يصلك إشعار الحلقة الجديدة",
+                    value = com.f0uri.animeradar.notification.notificationOffsetLabel(notificationOffsetMinutes),
+                    onClick = { showOffsetDialog = true },
+                    isFirst = false
+                )
+
+                NaghmaRow(
+                    title = "الملخص الصباحي",
+                    subtitle = "ملخص بحلقات اليوم كل صباح 08:00",
+                    onClick = null,
+                    showChevron = false,
+                    isFirst = false
+                ) {
+                    NaghmaSwitch(
+                        checked = morningSummaryEnabled,
+                        onCheckedChange = { viewModel.setMorningSummaryEnabled(it) }
+                    )
+                }
+
+                NaghmaRow(
                     title = "وقت التذكير",
                     subtitle = "وقت إرسال الإشعارات اليومية",
                     value = viewModel.getReminderTimeString(),
@@ -539,6 +563,50 @@ fun SettingsScreen(
             }
         )
     }
+
+    // Notification Timing Dialog
+    if (showOffsetDialog) {
+        AlertDialog(
+            onDismissRequest = { showOffsetDialog = false },
+            title = { Text("وقت التنبيه") },
+            text = {
+                Column {
+                    OffsetOption(
+                        title = "عند البث",
+                        subtitle = "يصلك الإشعار فور عرض الحلقة",
+                        selected = notificationOffsetMinutes == 0,
+                        onClick = {
+                            viewModel.setNotificationOffsetMinutes(0)
+                            showOffsetDialog = false
+                        }
+                    )
+                    OffsetOption(
+                        title = "قبل 10 دقائق",
+                        subtitle = "تنبيه قبل عرض الحلقة بعشر دقائق",
+                        selected = notificationOffsetMinutes == 10,
+                        onClick = {
+                            viewModel.setNotificationOffsetMinutes(10)
+                            showOffsetDialog = false
+                        }
+                    )
+                    OffsetOption(
+                        title = "قبل 30 دقيقة",
+                        subtitle = "تنبيه قبل عرض الحلقة بنصف ساعة",
+                        selected = notificationOffsetMinutes == 30,
+                        onClick = {
+                            viewModel.setNotificationOffsetMinutes(30)
+                            showOffsetDialog = false
+                        }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showOffsetDialog = false }) {
+                    Text("إلغاء")
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -567,6 +635,50 @@ private fun getLanguageLabel(language: String): String {
         "ar" -> "العربية (الفصحى)"
         "en" -> "English"
         else -> language
+    }
+}
+
+@Composable
+private fun OffsetOption(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = naghmaColors()
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .tapClickable { onClick() }
+            .background(if (selected) colors.fill else Color.Transparent, RoundedCornerShape(12.dp))
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.ink,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.mute,
+                fontSize = 13.sp
+            )
+        }
+
+        if (selected) {
+            Icon(
+                imageVector = androidx.compose.material.icons.Icons.Filled.Check,
+                contentDescription = "محدد",
+                tint = colors.acc,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 
