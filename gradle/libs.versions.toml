@@ -95,6 +95,7 @@ paging-compose = { group = "androidx.paging", name = "paging-compose", version.r
 core-library-desugaring = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugar" }
 
 # Material Icons
+material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
 material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
 
 [plugins]
