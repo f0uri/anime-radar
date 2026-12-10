@@ -1,580 +1,501 @@
 package com.f0uri.animeradar.ui.home
 
-import com.f0uri.animeradar.ui.theme.tapClickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
 import com.f0uri.animeradar.data.db.AnimeEntity
-import com.f0uri.animeradar.data.db.NotificationEntity
+import com.f0uri.animeradar.ui.common.GroupedAnimeRow
+import com.f0uri.animeradar.ui.common.PosterCard
+import com.f0uri.animeradar.ui.common.ScreenHeader
+import com.f0uri.animeradar.ui.common.SectionTitle
+import com.f0uri.animeradar.ui.common.formatLabel
+import com.f0uri.animeradar.ui.common.statusLabel
+import com.f0uri.animeradar.ui.common.timeUntilText
 import com.f0uri.animeradar.ui.theme.NaghmaCard
-import com.f0uri.animeradar.ui.theme.NaghmaEmptyState
-import com.f0uri.animeradar.ui.theme.NaghmaLoading
 import com.f0uri.animeradar.ui.theme.naghmaColors
-import androidx.compose.ui.platform.LocalContext
+import com.f0uri.animeradar.ui.theme.tapClickable
 
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
-    onAnimeClick: (Int) -> Unit,
-    onSeeAllNotifications: () -> Unit,
-    onSeeAllFavorites: () -> Unit
+    isDarkTheme: Boolean,
+    onThemeToggle: () -> Unit,
+    onSettingsClick: () -> Unit,
+    onAnimeClick: (Int) -> Unit
 ) {
-    val greeting by viewModel.greeting.collectAsState()
-    val followedCount by viewModel.followedCount.collectAsState()
-    val todaysEpisodes by viewModel.todaysEpisodes.collectAsState()
-    val upcomingEpisodes by viewModel.upcomingEpisodes.collectAsState()
-    val latestNotifications by viewModel.latestNotifications.collectAsState()
-    val favorites by viewModel.favorites.collectAsState()
+    val trending by viewModel.trending.collectAsState()
+    val upcoming by viewModel.upcoming.collectAsState()
+    val topScored by viewModel.topScored.collectAsState()
+    val oldAnime by viewModel.oldAnime.collectAsState()
+    val searchResults by viewModel.searchResults.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
+    val isSearching by viewModel.isSearching.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
-    
+    val error by viewModel.error.collectAsState()
+    val followedIds by viewModel.followedIds.collectAsState()
+    val filter by viewModel.filter.collectAsState()
+    val filterResults by viewModel.filterResults.collectAsState()
+    val isFiltering by viewModel.isFiltering.collectAsState()
+    var showFilterSheet by remember { mutableStateOf(false) }
+
     val colors = naghmaColors()
+    val isSearchMode = searchQuery.isNotBlank()
 
-    if (isLoading) {
-        NaghmaLoading(message = "جاري تحميل البيانات...")
-        return
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(bottom = 100.dp)
+    Column(modifier = Modifier.fillMaxSize()) {
+    LazyColumn(
+        modifier = Modifier.weight(1f),
+        contentPadding = PaddingValues(top = 30.dp, bottom = 140.dp)
     ) {
-        // Greeting Header - 34sp title as in Naghma design
-        Column(
-            modifier = Modifier.padding(top = 34.dp, bottom = 16.dp)
-        ) {
-            Text(
-                text = greeting,
-                style = MaterialTheme.typography.displayLarge,
-                color = colors.ink,
-                fontWeight = FontWeight.Bold,
-                fontSize = 34.sp
-            )
-            Text(
-                text = "أنميات تتابعها: $followedCount",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.mute,
-                fontSize = 14.sp
+        // Header: title 34sp + 44dp circular theme toggle (HTML .top / .tg)
+        item {
+            ScreenHeader(
+                title = "الأنمي",
+                isDarkTheme = isDarkTheme,
+                onThemeToggle = onThemeToggle,
+                onSettingsClick = onSettingsClick
             )
         }
 
-        // Today's New Episodes Section
-        SectionHeader(
-            title = "حلقات اليوم الجديدة",
-            count = todaysEpisodes.size,
-            onClick = { /* Navigate to schedule */ }
-        )
-
-        if (todaysEpisodes.isEmpty()) {
-            NaghmaEmptyState(
-                modifier = Modifier.height(80.dp),
-                message = "لا توجد حلقات جديدة اليوم"
-            )
-        } else {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.padding(vertical = 12.dp)
+        // Search pill: 48dp, fill bg, radius 999 (HTML .srch) + filter button
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                items(todaysEpisodes) { anime ->
-                    AnimeEpisodeCard(
-                        anime = anime,
-                        onClick = { onAnimeClick(anime.id) }
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+                shape = RoundedCornerShape(999.dp),
+                color = colors.fill
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Search,
+                        contentDescription = "بحث",
+                        tint = colors.mute,
+                        modifier = Modifier.size(20.dp)
                     )
+                    TextField(
+                        value = searchQuery,
+                        onValueChange = { viewModel.onSearchQueryChange(it) },
+                        modifier = Modifier.weight(1f),
+                        placeholder = {
+                            Text(
+                                text = "ابحث عن أنمي",
+                                color = colors.mute,
+                                fontSize = 17.sp
+                            )
+                        },
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            focusedTextColor = colors.ink,
+                            unfocusedTextColor = colors.ink,
+                            cursorColor = colors.acc
+                        ),
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge
+                    )
+                    if (searchQuery.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .tapClickable { viewModel.clearSearch() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "مسح",
+                                tint = colors.mute,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                 }
+            }
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(colors.fill, RoundedCornerShape(50.dp))
+                    .tapClickable { showFilterSheet = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Tune,
+                    contentDescription = "تصفية",
+                    tint = if (filter != null) colors.acc else colors.ink,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
             }
         }
 
-        // Upcoming Episodes Section
-        SectionHeader(
-            title = "الحلقات القادمة",
-            count = upcomingEpisodes.size,
-            onClick = { /* Could navigate to schedule */ }
-        )
-
-        if (upcomingEpisodes.isEmpty()) {
-            NaghmaEmptyState(
-                modifier = Modifier.height(80.dp),
-                message = "لا توجد حلقات قادمة"
-            )
+        if (isSearchMode) {
+            // Search results (HTML #res): grouped list rows
+            when {
+                isSearching -> {
+                    item { LoadingBlock() }
+                }
+                searchResults.isEmpty() -> {
+                    item {
+                        Text(
+                            text = "لا توجد نتائج",
+                            color = colors.mute,
+                            fontSize = 17.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 56.dp, horizontal = 20.dp)
+                        )
+                    }
+                }
+                else -> {
+                    item { Spacer(modifier = Modifier.height(16.dp)) }
+                    item {
+                        NaghmaCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                        ) {
+                            Column {
+                                searchResults.forEachIndexed { index, anime ->
+                                    GroupedAnimeRow(
+                                        anime = anime,
+                                        subtitle1 = rowSubtitle1(anime),
+                                        subtitle2 = rowSubtitle2(anime),
+                                        followed = followedIds.contains(anime.id),
+                                        isFirst = index == 0,
+                                        onToggleFollow = { viewModel.toggleFollow(anime) },
+                                        onClick = { onAnimeClick(anime.id) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (filter != null) {
+            // Filter results: grouped list rows (same layout as search)
+            when {
+                isFiltering -> {
+                    item { LoadingBlock() }
+                }
+                filterResults.isEmpty() -> {
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 56.dp, horizontal = 20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = "لا توجد نتائج مطابقة للتصفية",
+                                color = colors.mute,
+                                fontSize = 17.sp,
+                                textAlign = TextAlign.Center
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = colors.fill,
+                                modifier = Modifier.tapClickable { viewModel.clearFilter() }
+                            ) {
+                                Text(
+                                    text = "مسح التصفية",
+                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colors.ink
+                                )
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                                .padding(top = 16.dp, bottom = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "نتائج التصفية (${filterResults.size})",
+                                color = colors.ink,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 21.sp
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = colors.fill,
+                                modifier = Modifier.tapClickable { viewModel.clearFilter() }
+                            ) {
+                                Text(
+                                    text = "مسح التصفية",
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colors.acc
+                                )
+                            }
+                        }
+                    }
+                    item {
+                        NaghmaCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                        ) {
+                            Column {
+                                filterResults.forEachIndexed { index, anime ->
+                                    GroupedAnimeRow(
+                                        anime = anime,
+                                        subtitle1 = rowSubtitle1(anime),
+                                        subtitle2 = rowSubtitle2(anime),
+                                        followed = followedIds.contains(anime.id),
+                                        isFirst = index == 0,
+                                        onToggleFollow = { viewModel.toggleFollow(anime) },
+                                        onClick = { onAnimeClick(anime.id) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         } else {
-            NaghmaCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp)
-            ) {
-                Column {
-                    upcomingEpisodes.take(5).forEachIndexed { index, anime ->
-                        UpcomingEpisodeRow(
-                            anime = anime,
-                            isFirst = index == 0,
-                            onClick = { onAnimeClick(anime.id) }
+            when {
+                isLoading -> {
+                    item { LoadingBlock() }
+                }
+                error != null && trending.isEmpty() && upcoming.isEmpty() && topScored.isEmpty() && oldAnime.isEmpty() -> {
+                    item {
+                        ErrorBlock(
+                            message = error ?: "تعذر الاتصال بالخادم",
+                            onRetry = { viewModel.refresh() }
+                        )
+                    }
+                }
+                else -> {
+                    // Section 1: يُعرض الآن (HTML sec + car)
+                    item {
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            SectionTitle("يُعرض الآن")
+                        }
+                    }
+                    item {
+                        PosterCarousel(
+                            animeList = trending,
+                            onAnimeClick = onAnimeClick
+                        )
+                    }
+                    // Section 2: قريبًا
+                    item {
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            SectionTitle("قريبًا")
+                        }
+                    }
+                    item {
+                        PosterCarousel(
+                            animeList = upcoming,
+                            onAnimeClick = onAnimeClick
+                        )
+                    }
+                    // Section 3: الأعلى تقييمًا (HTML sec + list)
+                    item {
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            SectionTitle("الأعلى تقييمًا")
+                        }
+                    }
+                    item {
+                        NaghmaCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                        ) {
+                            Column {
+                                topScored.forEachIndexed { index, anime ->
+                                    GroupedAnimeRow(
+                                        anime = anime,
+                                        subtitle1 = rowSubtitle1(anime),
+                                        subtitle2 = rowSubtitle2(anime),
+                                        followed = followedIds.contains(anime.id),
+                                        isFirst = index == 0,
+                                        onToggleFollow = { viewModel.toggleFollow(anime) },
+                                        onClick = { onAnimeClick(anime.id) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    // Section 4: الأنميات القديمة (finished, most popular)
+                    item {
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            SectionTitle("الأنميات القديمة")
+                        }
+                    }
+                    item {
+                        PosterCarousel(
+                            animeList = oldAnime,
+                            onAnimeClick = onAnimeClick
                         )
                     }
                 }
             }
         }
-
-        // Latest Notifications Section
-        SectionHeader(
-            title = "أحدث الإشعارات",
-            count = latestNotifications.size,
-            onClick = onSeeAllNotifications,
-            actionText = "عرض الكل"
+    }
+    if (showFilterSheet) {
+        FilterSheet(
+            initialFilter = filter,
+            onDismiss = { showFilterSheet = false },
+            onApply = { viewModel.applyFilter(it) },
+            onSurprise = { viewModel.surpriseMe(onAnimeClick) },
+            onClear = { viewModel.clearFilter() }
         )
-
-        if (latestNotifications.isEmpty()) {
-            NaghmaEmptyState(
-                modifier = Modifier.height(80.dp),
-                message = "لا توجد إشعارات"
-            )
-        } else {
-            NaghmaCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp)
-            ) {
-                Column {
-                    latestNotifications.forEachIndexed { index, notification ->
-                        NotificationRow(
-                            notification = notification,
-                            isFirst = index == 0
-                        )
-                    }
-                }
-            }
-        }
-
-        // Favorites Section
-        SectionHeader(
-            title = "المفضلة",
-            count = favorites.size,
-            onClick = onSeeAllFavorites,
-            actionText = "عرض الكل"
-        )
-
-        if (favorites.isEmpty()) {
-            NaghmaEmptyState(
-                modifier = Modifier.height(80.dp),
-                message = "لا توجد أنميات مفضلة بعد"
-            )
-        } else {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.padding(vertical = 12.dp)
-            ) {
-                items(favorites) { anime ->
-                    FavoriteAnimeCard(
-                        anime = anime,
-                        onClick = { onAnimeClick(anime.id) }
-                    )
-                }
-            }
-        }
+    }
     }
 }
 
+/** Horizontal poster carousel, 14dp gap, edge-to-edge bleed (HTML .car). */
 @Composable
-private fun SectionHeader(
-    title: String,
-    count: Int? = null,
-    onClick: (() -> Unit)? = null,
-    actionText: String? = null
+private fun PosterCarousel(
+    animeList: List<AnimeEntity>,
+    onAnimeClick: (Int) -> Unit
 ) {
-    val colors = naghmaColors()
-    
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 16.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                color = colors.ink,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
-            )
-            count?.let {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = colors.acc
-                ) {
-                    Text(
-                        text = it.toString(),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
+        animeList.forEach { anime ->
+            PosterCard(anime = anime, onClick = { onAnimeClick(anime.id) })
         }
-        
-        actionText?.let { text ->
+    }
+}
+
+/** Row subtitle 1 (HTML row): "الحلقة N · بعد X" or the status label. */
+private fun rowSubtitle1(anime: AnimeEntity): String {
+    val ep = anime.nextAiringEpisode
+    val at = anime.nextAiringAt
+    return if (ep != null && at != null) {
+        "الحلقة $ep ${timeUntilText(at)}"
+    } else {
+        statusLabel(anime.status)
+    }
+}
+
+/** Row subtitle 2 (HTML row): format · year + score. */
+private fun rowSubtitle2(anime: AnimeEntity): String {
+    val label = formatLabel(anime)
+    val score = anime.averageScore?.let { " · $it%" } ?: ""
+    return label + score
+}
+
+@Composable
+private fun LoadingBlock() {
+    val colors = naghmaColors()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 56.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        CircularProgressIndicator(color = colors.acc, modifier = Modifier.size(32.dp))
+        Text(text = "جارٍ التحميل…", color = colors.mute, fontSize = 17.sp)
+    }
+}
+
+@Composable
+private fun ErrorBlock(message: String, onRetry: () -> Unit) {
+    val colors = naghmaColors()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 56.dp, horizontal = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = "تعذر الاتصال بالخادم",
+            color = colors.mute,
+            fontSize = 17.sp,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = message,
+            color = colors.mute,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = colors.fill,
+            modifier = Modifier.tapClickable { onRetry() }
+        ) {
             Text(
-                text = text,
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.acc,
+                text = "إعادة المحاولة",
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
-                modifier = Modifier.tapClickable { onClick?.invoke() }
+                color = colors.ink
             )
         }
     }
 }
-
-@Composable
-private fun AnimeEpisodeCard(
-    anime: AnimeEntity,
-    onClick: () -> Unit
-) {
-    val colors = naghmaColors()
-    
-    Surface(
-        modifier = Modifier
-            .width(120.dp)
-            .tapClickable { onClick() },
-        shape = RoundedCornerShape(16.dp),
-        color = colors.card,
-        shadowElevation = 2.dp
-    ) {
-        Column {
-            // Cover image
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(anime.coverImageUrl)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = anime.titleRomaji,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(width = 120.dp, height = 160.dp)
-                    .background(colors.fill, RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-            )
-            
-            Column(modifier = Modifier.padding(12.dp)) {
-                Text(
-                    text = anime.titleRomaji,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.ink,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    fontSize = 14.sp
-                )
-                
-                anime.nextAiringEpisode?.let { episode ->
-                    Text(
-                        text = "الحلقة $episode",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.acc,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
-                    )
-                }
-                
-                anime.nextAiringAt?.let { time ->
-                    Text(
-                        text = formatTimeUntilAiring(time),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.mute,
-                        fontSize = 11.sp
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun UpcomingEpisodeRow(
-    anime: AnimeEntity,
-    isFirst: Boolean,
-    onClick: () -> Unit
-) {
-    val colors = naghmaColors()
-    
-    Column {
-        if (!isFirst) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(0.5.dp)
-                    .padding(horizontal = 16.dp)
-                    .background(colors.sep)
-            )
-        }
-        
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .tapClickable { onClick() }
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Cover thumbnail
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(anime.coverImageUrl)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = anime.titleRomaji,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(56.dp)
-                    .background(colors.fill, RoundedCornerShape(14.dp))
-            )
-            
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = anime.titleRomaji,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.ink,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                
-                anime.nextAiringEpisode?.let { episode ->
-                    Text(
-                        text = "الحلقة $episode",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.mute,
-                        fontSize = 14.sp
-                    )
-                }
-            }
-            
-            anime.nextAiringAt?.let { time ->
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = formatDate(time),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.ink,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 13.sp
-                    )
-                    Text(
-                        text = formatTimeUntilAiring(time),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.mute,
-                        fontSize = 12.sp
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FavoriteAnimeCard(
-    anime: AnimeEntity,
-    onClick: () -> Unit
-) {
-    val colors = naghmaColors()
-    
-    Surface(
-        modifier = Modifier
-            .width(100.dp)
-            .tapClickable { onClick() },
-        shape = RoundedCornerShape(16.dp),
-        color = colors.card,
-        shadowElevation = 2.dp
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(anime.coverImageUrl)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = anime.titleRomaji,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(width = 100.dp, height = 130.dp)
-                    .background(colors.fill, RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-            )
-            
-            Column(
-                modifier = Modifier.padding(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = anime.titleRomaji,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.ink,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    fontSize = 12.sp
-                )
-                
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    androidx.compose.material3.Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Filled.Favorite,
-                        contentDescription = null,
-                        tint = colors.acc,
-                        modifier = Modifier.size(12.dp)
-                    )
-                    Text(
-                        text = "مفضلة",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.mute,
-                        fontSize = 10.sp
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun NotificationRow(
-    notification: NotificationEntity,
-    isFirst: Boolean
-) {
-    val colors = naghmaColors()
-    
-    Column {
-        if (!isFirst) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(0.5.dp)
-                    .padding(horizontal = 16.dp)
-                    .background(colors.sep)
-            )
-        }
-        
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Notification icon
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(colors.fill, RoundedCornerShape(50.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                androidx.compose.material3.Icon(imageVector = androidx.compose.material.icons.Icons.Filled.Notifications, contentDescription = null, tint = colors.acc, modifier = Modifier.size(20.dp))
-            }
-            
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = notification.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.ink,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                
-                Text(
-                    text = notification.message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.mute,
-                    fontSize = 13.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                
-                Text(
-                    text = formatRelativeTime(notification.timestamp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.mute,
-                    fontSize = 11.sp
-                )
-            }
-            
-            if (!notification.isRead) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .background(colors.acc, RoundedCornerShape(5.dp))
-                )
-            }
-        }
-    }
-}
-
-// Helper functions
-private fun formatTimeUntilAiring(timestamp: Long): String {
-    val now = System.currentTimeMillis()
-    val diff = timestamp - now
-    
-    return when {
-        diff < 0 -> "تم بثه"
-        diff < 60 * 1000 -> "الآن"
-        diff < 60 * 60 * 1000 -> "${diff / (60 * 1000)} دقيقة"
-        diff < 24 * 60 * 60 * 1000 -> "${diff / (60 * 60 * 1000)} ساعة"
-        else -> "${diff / (24 * 60 * 60 * 1000)} يوم"
-    }
-}
-
-private fun formatDate(timestamp: Long): String {
-    val date = java.util.Date(timestamp)
-    val format = java.text.SimpleDateFormat("dd/MM", java.util.Locale("ar"))
-    return format.format(date)
-}
-
-private fun formatRelativeTime(timestamp: Long): String {
-    val now = System.currentTimeMillis()
-    val diff = now - timestamp
-    
-    return when {
-        diff < 60 * 1000 -> "الآن"
-        diff < 60 * 60 * 1000 -> "${diff / (60 * 1000)} دقيقة مضت"
-        diff < 24 * 60 * 60 * 1000 -> "${diff / (60 * 60 * 1000)} ساعة مضت"
-        diff < 7 * 24 * 60 * 60 * 1000 -> "${diff / (24 * 60 * 60 * 1000)} يوم مضى"
-        else -> {
-            val date = java.util.Date(timestamp)
-            val format = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("ar"))
-            format.format(date)
-        }
-    }
-}
-
