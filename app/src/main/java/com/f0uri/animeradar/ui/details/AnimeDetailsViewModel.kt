@@ -1,35 +1,35 @@
 package com.f0uri.animeradar.ui.details
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.f0uri.animeradar.data.db.AnimeEntity
-import com.f0uri.animeradar.data.db.EpisodeEntity
-import com.f0uri.animeradar.data.db.WatchStatusEntity
-import com.f0uri.animeradar.data.db.WatchStatus
 import com.f0uri.animeradar.data.repository.AnimeRepository
+import com.f0uri.animeradar.data.translate.SynopsisTranslator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
+/** Translation UI state for the synopsis (ML Kit on-device). */
+sealed class TranslationState {
+    object Idle : TranslationState()
+    object DownloadingModel : TranslationState()
+    object Translating : TranslationState()
+    object Done : TranslationState()
+    data class Error(val message: String) : TranslationState()
+}
+
 class AnimeDetailsViewModel(
     private val repository: AnimeRepository,
-    private val animeId: Int
+    private val animeId: Int,
+    context: Context
 ) : ViewModel() {
 
     private val _anime = MutableStateFlow<AnimeEntity?>(null)
     val anime: StateFlow<AnimeEntity?> = _anime
 
-    private val _episodes = MutableStateFlow<List<EpisodeEntity>>(emptyList())
-    val episodes: StateFlow<List<EpisodeEntity>> = _episodes
-
-    private val _watchStatus = MutableStateFlow<WatchStatusEntity?>(null)
-    val watchStatus: StateFlow<WatchStatusEntity?> = _watchStatus
-
-    private val _isInWatchlist = MutableStateFlow(false)
-    val isInWatchlist: StateFlow<Boolean> = _isInWatchlist
-
-    private val _isFavorite = MutableStateFlow(false)
-    val isFavorite: StateFlow<Boolean> = _isFavorite
+    private val _isFollowed = MutableStateFlow(false)
+    val isFollowed: StateFlow<Boolean> = _isFollowed
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading
@@ -37,120 +37,77 @@ class AnimeDetailsViewModel(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
 
+    private val translator = SynopsisTranslator(context.applicationContext)
+
+    private val _translation = MutableStateFlow<String?>(null)
+    val translation: StateFlow<String?> = _translation
+
+    private val _translationState = MutableStateFlow<TranslationState>(TranslationState.Idle)
+    val translationState: StateFlow<TranslationState> = _translationState
+
+    private val _richDetails = MutableStateFlow<com.f0uri.animeradar.data.api.MediaRichDetails?>(null)
+    val richDetails: StateFlow<com.f0uri.animeradar.data.api.MediaRichDetails?> = _richDetails
+
     init {
-        loadAnimeDetails()
+        viewModelScope.launch {
+            repository.getAnimeById(animeId).collect { _anime.value = it }
+        }
+        viewModelScope.launch {
+            repository.getWatchStatus(animeId).collect { _isFollowed.value = it != null }
+        }
+        _translation.value = translator.cachedTranslation(animeId)
+        if (_translation.value != null) _translationState.value = TranslationState.Done
+        refresh()
     }
 
-    private fun loadAnimeDetails() {
+    fun toggleFollow() {
+        val anime = _anime.value ?: return
         viewModelScope.launch {
-            _isLoading.value = true
-            try {
-                // Load anime from database
-                repository.getAnimeById(animeId).collect { animeEntity ->
-                    _anime.value = animeEntity
-                }
-            } catch (e: Exception) {
-                _error.value = e.message
-            } finally {
-                _isLoading.value = false
-            }
-        }
-
-        viewModelScope.launch {
-            repository.getEpisodesByAnimeId(animeId).collect { episodes ->
-                _episodes.value = episodes.sortedBy { it.episodeNumber }
-            }
-        }
-
-        viewModelScope.launch {
-            repository.getWatchStatus(animeId).collect { status ->
-                _watchStatus.value = status
-                _isInWatchlist.value = status != null
-                _isFavorite.value = status?.isFavorite ?: false
-            }
+            repository.toggleFollow(anime)
         }
     }
 
-    fun toggleWatchlist() {
+    /** Translates the English synopsis to Arabic on-device (ML Kit). */
+    fun translateSynopsis() {
+        val synopsis = _anime.value?.description
+            ?.replace(Regex("<[^>]*>"), "")?.trim().orEmpty()
+        if (synopsis.isEmpty()) return
+        if (_translationState.value is TranslationState.DownloadingModel ||
+            _translationState.value is TranslationState.Translating
+        ) return
         viewModelScope.launch {
-            val currentStatus = _watchStatus.value
-            if (currentStatus == null) {
-                // Add to watchlist with default status
-                val newStatus = WatchStatusEntity(
-                    animeId = animeId,
-                    status = WatchStatus.PLAN_TO_WATCH,
-                    currentEpisode = 0,
-                    currentSeason = 1,
-                    isFavorite = false,
-                    addedAt = System.currentTimeMillis(),
-                    updatedAt = System.currentTimeMillis()
-                )
-                repository.updateWatchStatus(newStatus)
-            } else {
-                // Remove from watchlist
-                repository.removeFromWatchlist(animeId)
+            _translationState.value = TranslationState.Translating
+            val result = translator.translate(animeId, synopsis) {
+                _translationState.value = TranslationState.DownloadingModel
             }
-        }
-    }
-
-    fun toggleFavorite() {
-        viewModelScope.launch {
-            val currentStatus = _watchStatus.value
-            if (currentStatus != null) {
-                val updatedStatus = currentStatus.copy(
-                    isFavorite = !currentStatus.isFavorite,
-                    updatedAt = System.currentTimeMillis()
-                )
-                repository.updateWatchStatus(updatedStatus)
-            } else {
-                // Add as favorite if not in watchlist
-                val newStatus = WatchStatusEntity(
-                    animeId = animeId,
-                    status = WatchStatus.PLAN_TO_WATCH,
-                    currentEpisode = 0,
-                    currentSeason = 1,
-                    isFavorite = true,
-                    addedAt = System.currentTimeMillis(),
-                    updatedAt = System.currentTimeMillis()
-                )
-                repository.updateWatchStatus(newStatus)
-            }
-        }
-    }
-
-    fun updateWatchStatus(status: WatchStatus) {
-        viewModelScope.launch {
-            val currentStatus = _watchStatus.value
-            val updatedStatus = if (currentStatus != null) {
-                currentStatus.copy(
-                    status = status,
-                    updatedAt = System.currentTimeMillis()
-                )
-            } else {
-                WatchStatusEntity(
-                    animeId = animeId,
-                    status = status,
-                    currentEpisode = 0,
-                    currentSeason = 1,
-                    isFavorite = false,
-                    addedAt = System.currentTimeMillis(),
-                    updatedAt = System.currentTimeMillis()
+            result.onSuccess {
+                _translation.value = it
+                _translationState.value = TranslationState.Done
+            }.onFailure {
+                _translationState.value = TranslationState.Error(
+                    "تعذّرت الترجمة. تحقّق من الاتصال وحاول مجددًا."
                 )
             }
-            repository.updateWatchStatus(updatedStatus)
         }
     }
 
     fun refresh() {
         viewModelScope.launch {
             _isLoading.value = true
-            try {
-                repository.syncAnimeDetails(animeId)
-            } catch (e: Exception) {
-                _error.value = e.message
-            } finally {
-                _isLoading.value = false
+            val result = repository.fetchAnimeById(animeId)
+            if (result.isFailure && _anime.value == null) {
+                _error.value = result.exceptionOrNull()?.message
             }
+            _isLoading.value = false
         }
+        viewModelScope.launch {
+            repository.getMediaDetails(animeId)
+                .onSuccess { _richDetails.value = it }
+        }
+    }
+
+    override fun onCleared() {
+        translator.close()
+        super.onCleared()
     }
 }
