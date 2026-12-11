@@ -31,7 +31,7 @@ class SyncWorker(
             val anilistClient = AniListApiClient(httpClient)
             val jikanClient = JikanApiClient(httpClient)
             val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-            val repository = AnimeRepository(database, anilistClient, jikanClient, scope)
+            val repository = AnimeRepository(database, anilistClient, jikanClient, scope, context = applicationContext)
             
             // Get timezone from settings
             val prefs = applicationContext.getSharedPreferences("anime_radar_settings", Context.MODE_PRIVATE)

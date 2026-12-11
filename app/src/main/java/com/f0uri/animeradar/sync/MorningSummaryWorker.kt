@@ -8,6 +8,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.f0uri.animeradar.data.api.AniListApiClient
 import com.f0uri.animeradar.data.api.JikanApiClient
+import com.f0uri.animeradar.R
 import com.f0uri.animeradar.data.db.AnimeDatabase
 import com.f0uri.animeradar.data.repository.AnimeRepository
 import com.f0uri.animeradar.notification.NotificationManager
@@ -43,7 +44,8 @@ class MorningSummaryWorker(
                 database,
                 AniListApiClient(httpClient),
                 JikanApiClient(httpClient),
-                CoroutineScope(Dispatchers.IO + SupervisorJob())
+                CoroutineScope(Dispatchers.IO + SupervisorJob()),
+                context = applicationContext
             )
 
             val zone = ZoneId.of(timezone)
@@ -56,7 +58,12 @@ class MorningSummaryWorker(
 
             val lines = items.take(8).map { item ->
                 val title = item.anime.titleEnglish?.takeIf { it.isNotBlank() } ?: item.anime.titleRomaji
-                "${formatTimeHHmm(item.airingAtSec * 1000L, zone)} — $title (الحلقة ${item.episode})"
+                applicationContext.getString(
+                    R.string.summary_line,
+                    formatTimeHHmm(item.airingAtSec * 1000L, zone),
+                    title,
+                    item.episode
+                )
             }
             NotificationManager(applicationContext).showMorningSummary(lines)
             try {
