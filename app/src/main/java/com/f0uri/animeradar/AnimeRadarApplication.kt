@@ -1,12 +1,18 @@
 package com.f0uri.animeradar
 
 import android.app.Application
+import android.content.Context
+import com.f0uri.animeradar.util.LocaleHelper
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.ImageLoader
 import okhttp3.OkHttpClient
 
 class AnimeRadarApplication : Application() {
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(base))
+    }
 
     override fun onCreate() {
         super.onCreate()
