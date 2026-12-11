@@ -112,8 +112,11 @@ fun SettingsScreen(
 
         // Green banner (permanent while an update exists) with an install
         // button — installs from inside the app, no trip to Downloads.
-        if (showUpdateCard && updateInfo != null) {
-            val update = updateInfo!!
+        if (showUpdateCard) {
+            // `updateInfo` is state: read it once via `let` instead of a
+            // null check followed by `!!` (the value could change between
+            // the check and the read). Nothing renders when it is null.
+            updateInfo?.let { update ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -159,6 +162,7 @@ fun SettingsScreen(
                 )
             }
             Spacer(modifier = Modifier.height(16.dp))
+            }
         }
 
         // ===== Update group =====
