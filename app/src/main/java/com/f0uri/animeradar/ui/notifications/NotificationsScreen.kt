@@ -29,6 +29,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.f0uri.animeradar.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,6 +40,8 @@ import com.f0uri.animeradar.ui.theme.NaghmaCard
 import com.f0uri.animeradar.ui.theme.NaghmaEmptyState
 import com.f0uri.animeradar.ui.theme.NaghmaLoading
 import com.f0uri.animeradar.ui.theme.naghmaColors
+import androidx.compose.ui.res.stringResource
+import com.f0uri.animeradar.R
 
 @Composable
 fun NotificationsScreen(
@@ -69,7 +73,7 @@ fun NotificationsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "الإشعارات",
+                    text = stringResource(R.string.notifications),
                     style = MaterialTheme.typography.displayLarge,
                     color = colors.ink,
                     fontWeight = FontWeight.SemiBold,
@@ -96,7 +100,7 @@ fun NotificationsScreen(
                 IconButton(onClick = { viewModel.markAllAsRead() }) {
                     Icon(
                         imageVector = androidx.compose.material.icons.Icons.Filled.Check,
-                        contentDescription = "تعيين الكل كمقروء",
+                        contentDescription = stringResource(R.string.mark_all_read),
                         tint = colors.acc
                     )
                 }
@@ -104,11 +108,11 @@ fun NotificationsScreen(
         }
 
         if (isLoading) {
-            NaghmaLoading(message = "جاري تحميل الإشعارات...")
+            NaghmaLoading(message = stringResource(R.string.loading_notifications))
         } else if (notifications.isEmpty()) {
             NaghmaEmptyState(
                 modifier = Modifier.weight(1f),
-                message = "لا توجد إشعارات بعد\nسنعلمك عند صدور حلقات جديدة"
+                message = stringResource(R.string.no_notifications_empty)
             )
         } else {
             NaghmaCard(
@@ -196,9 +200,9 @@ private fun NotificationItem(
                     ) {
                         Text(
                             text = when (notification.type) {
-                                NotificationType.EPISODE_RELEASED -> "صدرت"
-                                NotificationType.EPISODE_CONFIRMED -> "مؤكدة"
-                                NotificationType.EPISODE_EXPECTED -> "متوقعة"
+                                NotificationType.EPISODE_RELEASED -> stringResource(R.string.badge_released)
+                                NotificationType.EPISODE_CONFIRMED -> stringResource(R.string.badge_confirmed)
+                                NotificationType.EPISODE_EXPECTED -> stringResource(R.string.badge_expected)
                             },
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelSmall,
@@ -230,7 +234,7 @@ private fun NotificationItem(
                     )
                     
                     Text(
-                        text = "الحلقة ${notification.episodeNumber}",
+                        text = stringResource(R.string.episode_label, notification.episodeNumber),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.acc,
                         fontWeight = FontWeight.Medium,
@@ -256,7 +260,7 @@ private fun NotificationItem(
             ) {
                 Icon(
                     imageVector = androidx.compose.material.icons.Icons.Filled.Delete,
-                    contentDescription = "حذف",
+                    contentDescription = stringResource(R.string.delete),
                     tint = colors.mute,
                     modifier = Modifier.size(18.dp)
                 )
@@ -274,18 +278,20 @@ private fun NotificationItem(
     }
 }
 
+/** Relative time ("منذ 5 د" / "5 minutes ago"), or a date for older items. */
+@Composable
 private fun formatRelativeTime(timestamp: Long): String {
     val now = System.currentTimeMillis()
     val diff = now - timestamp
-    
+
     return when {
-        diff < 60 * 1000 -> "الآن"
-        diff < 60 * 60 * 1000 -> "قبل ${diff / (60 * 1000)} دقيقة"
-        diff < 24 * 60 * 60 * 1000 -> "قبل ${diff / (60 * 60 * 1000)} ساعة"
-        diff < 7 * 24 * 60 * 60 * 1000 -> "قبل ${diff / (24 * 60 * 60 * 1000)} يوم"
+        diff < 60 * 1000 -> stringResource(R.string.time_now)
+        diff < 60 * 60 * 1000 -> stringResource(R.string.time_ago_minutes, diff / (60 * 1000))
+        diff < 24 * 60 * 60 * 1000 -> stringResource(R.string.time_ago_hours, diff / (60 * 60 * 1000))
+        diff < 7 * 24 * 60 * 60 * 1000 -> stringResource(R.string.time_ago_days, diff / (24 * 60 * 60 * 1000))
         else -> {
             val date = java.util.Date(timestamp)
-            val format = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("ar"))
+            val format = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault())
             format.format(date)
         }
     }
