@@ -112,17 +112,17 @@ class AnimeRepository(
         return result
     }
 
-    suspend fun getHomeAiringTrending(): Result<List<AnimeEntity>> =
-        cacheList(anilistClient.getAiringTrending())
+    suspend fun getHomeAiringTrending(page: Int = 1): Result<List<AnimeEntity>> =
+        cacheList(anilistClient.getAiringTrending(page))
 
-    suspend fun getHomeUpcoming(): Result<List<AnimeEntity>> =
-        cacheList(anilistClient.getUpcoming())
+    suspend fun getHomeUpcoming(page: Int = 1): Result<List<AnimeEntity>> =
+        cacheList(anilistClient.getUpcoming(page))
 
-    suspend fun getHomeTopScored(): Result<List<AnimeEntity>> =
-        cacheList(anilistClient.getTopScored())
+    suspend fun getHomeTopScored(page: Int = 1): Result<List<AnimeEntity>> =
+        cacheList(anilistClient.getTopScored(page))
 
-    suspend fun getHomeOldAnime(): Result<List<AnimeEntity>> =
-        cacheList(anilistClient.getOldAnime())
+    suspend fun getHomeOldAnime(page: Int = 1): Result<List<AnimeEntity>> =
+        cacheList(anilistClient.getOldAnime(page))
 
     suspend fun searchNetwork(query: String): Result<List<AnimeEntity>> =
         cacheList(anilistClient.searchNetwork(query))
