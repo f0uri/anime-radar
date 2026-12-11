@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -253,23 +255,16 @@ fun HomeScreen(
                 }
                 else -> {
                     item { Spacer(modifier = Modifier.height(16.dp)) }
-                    item {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            searchResults.forEach { anime ->
-                                GroupedAnimeRow(
-                                    anime = anime,
-                                    subtitle1 = rowSubtitle1(context, anime),
-                                    subtitle2 = rowSubtitle2(context, anime),
-                                    followed = followedIds.contains(anime.id),
-                                    onToggleFollow = { viewModel.toggleFollow(anime) },
-                                    onClick = { onAnimeClick(anime.id) }
-                                )
-                            }
+                    items(searchResults, key = { it.id }) { anime ->
+                        Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 5.dp)) {
+                            GroupedAnimeRow(
+                                anime = anime,
+                                subtitle1 = rowSubtitle1(context, anime),
+                                subtitle2 = rowSubtitle2(context, anime),
+                                followed = followedIds.contains(anime.id),
+                                onToggleFollow = { viewModel.toggleFollow(anime) },
+                                onClick = { onAnimeClick(anime.id) }
+                            )
                         }
                     }
                 }
@@ -326,23 +321,16 @@ fun HomeScreen(
                             )
                         }
                     }
-                    item {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            filterResults.forEach { anime ->
-                                GroupedAnimeRow(
-                                    anime = anime,
-                                    subtitle1 = rowSubtitle1(context, anime),
-                                    subtitle2 = rowSubtitle2(context, anime),
-                                    followed = followedIds.contains(anime.id),
-                                    onToggleFollow = { viewModel.toggleFollow(anime) },
-                                    onClick = { onAnimeClick(anime.id) }
-                                )
-                            }
+                    items(filterResults, key = { it.id }) { anime ->
+                        Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 5.dp)) {
+                            GroupedAnimeRow(
+                                anime = anime,
+                                subtitle1 = rowSubtitle1(context, anime),
+                                subtitle2 = rowSubtitle2(context, anime),
+                                followed = followedIds.contains(anime.id),
+                                onToggleFollow = { viewModel.toggleFollow(anime) },
+                                onClick = { onAnimeClick(anime.id) }
+                            )
                         }
                     }
                 }
@@ -390,23 +378,16 @@ fun HomeScreen(
                             SectionTitle(stringResource(R.string.section_top))
                         }
                     }
-                    item {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            topScored.forEach { anime ->
-                                GroupedAnimeRow(
-                                    anime = anime,
-                                    subtitle1 = rowSubtitle1(context, anime),
-                                    subtitle2 = rowSubtitle2(context, anime),
-                                    followed = followedIds.contains(anime.id),
-                                    onToggleFollow = { viewModel.toggleFollow(anime) },
-                                    onClick = { onAnimeClick(anime.id) }
-                                )
-                            }
+                    items(topScored, key = { it.id }) { anime ->
+                        Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 5.dp)) {
+                            GroupedAnimeRow(
+                                anime = anime,
+                                subtitle1 = rowSubtitle1(context, anime),
+                                subtitle2 = rowSubtitle2(context, anime),
+                                followed = followedIds.contains(anime.id),
+                                onToggleFollow = { viewModel.toggleFollow(anime) },
+                                onClick = { onAnimeClick(anime.id) }
+                            )
                         }
                     }
                     // Section 4: الأنميات القديمة (finished, most popular)
@@ -481,20 +462,19 @@ private fun BrowseAllRow(onClick: () -> Unit) {
     }
 }
 
-/** Horizontal poster carousel, 14dp gap, edge-to-edge bleed (HTML .car). */
+/** Horizontal poster carousel, 14dp gap, edge-to-edge bleed (HTML .car).
+ *  LazyRow so only visible posters compose (smooth scroll + fast start). */
 @Composable
 private fun PosterCarousel(
     animeList: List<AnimeEntity>,
     onAnimeClick: (Int) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp),
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        animeList.forEach { anime ->
+        items(animeList, key = { it.id }) { anime ->
             PosterCard(anime = anime, onClick = { onAnimeClick(anime.id) })
         }
     }
