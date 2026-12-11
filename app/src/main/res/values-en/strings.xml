@@ -265,4 +265,10 @@
     <string name="widget_no_next">No upcoming episodes</string>
     <string name="widget_empty">No episodes today</string>
     <string name="episode_expected_msg">Episode %1$d of %2$s is coming soon</string>
+
+    <!-- Browse (huge library) -->
+    <string name="browse_title">Library</string>
+    <string name="browse_all_title">Browse all anime</string>
+    <string name="browse_all_subtitle">A huge library of all anime and their seasons</string>
+    <string name="browse_end">That\'s all the results</string>
 </resources>
