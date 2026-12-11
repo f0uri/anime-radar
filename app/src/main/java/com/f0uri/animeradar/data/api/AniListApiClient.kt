@@ -229,9 +229,11 @@ class AniListApiClient(private val client: OkHttpClient) {
             Media(id: ${'$'}id, type: ANIME) {
                 trailer { id site thumbnail }
                 characters(perPage: 8, sort: ROLE) {
-                    nodes {
-                        name { full }
-                        image { large }
+                    edges {
+                        node {
+                            name { full }
+                            image { large }
+                        }
                         voiceActors { name { full } languageV2 }
                     }
                 }
@@ -327,22 +329,20 @@ class AniListApiClient(private val client: OkHttpClient) {
             }
             val media = data.data?.Media
                 ?: return Result.failure(Exception("لم يتم العثور على الأنمي"))
-            val characters = (media.characters?.nodes ?: emptyList())
+            val characters = (media.characters?.edges ?: emptyList())
                 .filterNotNull()
-                .map { character ->
-                val va = (character.voiceActors ?: emptyList())
-                    .filterNotNull()
-                    .firstOrNull { it.languageV2 == "Arabic" }
-                    ?: (character.voiceActors ?: emptyList())
-                        .filterNotNull()
-                        .firstOrNull { it.languageV2 == "Japanese" }
-                    ?: (character.voiceActors ?: emptyList()).filterNotNull().firstOrNull()
-                CharacterInfo(
-                    name = character.name.full ?: "",
-                    imageUrl = character.image?.large,
-                    voiceActor = va?.name?.full
-                )
-            }.filter { it.name.isNotEmpty() }
+                .mapNotNull { edge ->
+                    val character = edge.node ?: return@mapNotNull null
+                    val voiceActors = (edge.voiceActors ?: emptyList()).filterNotNull()
+                    val va = voiceActors.firstOrNull { it.languageV2 == "Arabic" }
+                        ?: voiceActors.firstOrNull { it.languageV2 == "Japanese" }
+                        ?: voiceActors.firstOrNull()
+                    CharacterInfo(
+                        name = character.name.full ?: "",
+                        imageUrl = character.image?.large,
+                        voiceActor = va?.name?.full
+                    )
+                }.filter { it.name.isNotEmpty() }
             val relations = (media.relations?.edges ?: emptyList())
                 .filterNotNull()
                 .filter { it.relationType == "PREQUEL" || it.relationType == "SEQUEL" }
@@ -611,10 +611,27 @@ class AniListApiClient(private val client: OkHttpClient) {
                 .addHeader("Accept", "application/json")
                 .build()
 
-            val response = client.newCall(request).execute()
-            response.use { resp ->
-                resp.body?.string() ?: throw Exception("Empty response")
+            fun callOnce(): Triple<Int, String?, String> {
+                val response = client.newCall(request).execute()
+                val code = response.code
+                val retryAfter = response.header("Retry-After")
+                val body = response.use { resp ->
+                    resp.body?.string() ?: throw Exception("Empty response")
+                }
+                return Triple(code, retryAfter, body)
             }
+
+            var (code, retryAfter, body) = callOnce()
+            // AniList rate-limits hard (429) on rapid use; one polite retry
+            // after the server's own wait fixes most transient failures.
+            if (code == 429 || code == 503) {
+                val waitSec = (retryAfter?.toLongOrNull() ?: 2L).coerceIn(1L, 6L)
+                kotlinx.coroutines.delay(waitSec * 1000L)
+                val second = callOnce()
+                code = second.first
+                body = second.third
+            }
+            body
         }
     }
 

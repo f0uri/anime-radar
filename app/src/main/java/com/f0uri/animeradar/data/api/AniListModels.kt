@@ -209,13 +209,19 @@ data class AniListVoiceActor(
 @Serializable
 data class AniListCharacter(
     val name: AniListCharacterName = AniListCharacterName(),
-    val image: AniListCharacterImage? = null,
+    val image: AniListCharacterImage? = null
+)
+
+/** Voice actors live on the CharacterEdge, not on the Character node. */
+@Serializable
+data class AniListCharacterEdge(
+    val node: AniListCharacter? = null,
     val voiceActors: List<AniListVoiceActor?>? = null
 )
 
 @Serializable
 data class AniListCharacterConnection(
-    val nodes: List<AniListCharacter?>? = null
+    val edges: List<AniListCharacterEdge?>? = null
 )
 
 @Serializable
