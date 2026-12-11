@@ -64,6 +64,7 @@
     <string name="update_notes">Update notes</string>
     <string name="install_update">Install update</string>
     <string name="downloading_update">Downloading update...</string>
+    <string name="downloading_update_progress">Downloading update... %1$d%%</string>
     <string name="install_update_failed">Update installation failed</string>
     <string name="open_settings">Open settings</string>
     <string name="loading">Loading...</string>
