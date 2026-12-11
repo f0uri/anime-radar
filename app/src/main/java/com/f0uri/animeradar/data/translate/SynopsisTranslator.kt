@@ -27,7 +27,29 @@ class SynopsisTranslator(context: Context) {
     )
 
     fun cachedTranslation(animeId: Int): String? =
-        prefs.getString("tr_$animeId", null)
+        cachedTranslation(prefs, animeId)
+
+    companion object {
+        /**
+         * Prefs-only cached read: never touches ML Kit, so it is safe to
+         * call when opening details. Any prefs failure returns null.
+         */
+        fun cachedTranslation(context: Context, animeId: Int): String? = try {
+            context.getSharedPreferences("translations", Context.MODE_PRIVATE)
+                .getString("tr_$animeId", null)
+        } catch (e: Exception) {
+            null
+        }
+
+        private fun cachedTranslation(
+            prefs: android.content.SharedPreferences,
+            animeId: Int
+        ): String? = try {
+            prefs.getString("tr_$animeId", null)
+        } catch (e: Exception) {
+            null
+        }
+    }
 
     /**
      * Translates [text] and caches it. [onDownloadingModel] is invoked while
