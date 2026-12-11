@@ -16,7 +16,8 @@ sealed class TranslationState {
     object DownloadingModel : TranslationState()
     object Translating : TranslationState()
     object Done : TranslationState()
-    data class Error(val message: String) : TranslationState()
+    /** Generic failure; the screen shows R.string.translation_failed. */
+    object Error : TranslationState()
 }
 
 class AnimeDetailsViewModel(
@@ -84,9 +85,7 @@ class AnimeDetailsViewModel(
                 _translation.value = it
                 _translationState.value = TranslationState.Done
             }.onFailure {
-                _translationState.value = TranslationState.Error(
-                    "تعذّرت الترجمة. تحقّق من الاتصال وحاول مجددًا."
-                )
+                _translationState.value = TranslationState.Error
             }
         }
     }

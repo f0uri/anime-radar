@@ -89,6 +89,8 @@ import com.f0uri.animeradar.ui.theme.tapClickable
 import com.f0uri.animeradar.util.CalendarHelper
 import com.f0uri.animeradar.util.ShareCardGenerator
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import com.f0uri.animeradar.R
 
 /**
  * Anime details as a bottom sheet, ~92% max height (Claude HTML .sheet / .scrim).
@@ -141,7 +143,7 @@ fun AnimeDetailsSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.ArrowBack,
-                            contentDescription = "رجوع",
+                            contentDescription = stringResource(R.string.back),
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(24.dp)
                         )
@@ -179,7 +181,7 @@ fun AnimeDetailsSheet(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         CircularProgressIndicator(color = colors.acc, modifier = Modifier.size(32.dp))
-                        Text(text = "جارٍ التحميل…", color = colors.mute, fontSize = 17.sp)
+                        Text(text = stringResource(R.string.loading_dots), color = colors.mute, fontSize = 17.sp)
                     }
                 }
                 anime == null -> {
@@ -191,7 +193,7 @@ fun AnimeDetailsSheet(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = error ?: "لم يتم العثور على الأنمي",
+                            text = if (error != null) stringResource(R.string.connection_error) else stringResource(R.string.anime_not_found),
                             color = colors.mute,
                             fontSize = 17.sp,
                             textAlign = TextAlign.Center
@@ -202,7 +204,7 @@ fun AnimeDetailsSheet(
                             modifier = Modifier.tapClickable { viewModel.refresh() }
                         ) {
                             Text(
-                                text = "إعادة المحاولة",
+                                text = stringResource(R.string.retry),
                                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
@@ -338,7 +340,7 @@ private fun SheetContent(
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "الحلقة $nextEp · ${timeUntilText(nextAt)}",
+                    text = stringResource(R.string.episode_badge, nextEp, timeUntilText(nextAt)),
                     color = Color.White,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 17.sp
@@ -358,7 +360,7 @@ private fun SheetContent(
     if (richDetails?.trailerSite == "youtube" && !trailerId.isNullOrBlank()) {
         val thumbUrl = richDetails.trailerThumbnail
             ?: "https://i.ytimg.com/vi/$trailerId/hqdefault.jpg"
-        SectionTitle("التريلر")
+        SectionTitle(stringResource(R.string.trailer))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -373,7 +375,7 @@ private fun SheetContent(
                     .data(thumbUrl)
                     .crossfade(true)
                     .build(),
-                contentDescription = "التريلر",
+                contentDescription = stringResource(R.string.trailer),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize()
             )
@@ -385,7 +387,7 @@ private fun SheetContent(
             ) {
                 Icon(
                     imageVector = Icons.Filled.PlayArrow,
-                    contentDescription = "تشغيل التريلر",
+                    contentDescription = stringResource(R.string.play_trailer),
                     tint = Color.White,
                     modifier = Modifier.size(32.dp)
                 )
@@ -396,14 +398,24 @@ private fun SheetContent(
         }
     }
 
-    // Info rows group (HTML .grp + R()): only rows with a value, in HTML order
+    // Info rows group (HTML .grp + R()): only rows with a value, in HTML order.
+    // Labels/values resolve here (composable scope); buildList's lambda is not one.
+    val statusRowLabel = stringResource(R.string.status)
+    val formatRowLabel = stringResource(R.string.info_format)
+    val episodesRowLabel = stringResource(R.string.info_episodes)
+    val durationRowLabel = stringResource(R.string.info_duration)
+    val studioRowLabel = stringResource(R.string.info_studio)
+    val scoreRowLabel = stringResource(R.string.info_score)
+    val statusValue = statusLabel(anime.status)
+    val formatValue = formatLabel(anime)
+    val durationText = anime.duration?.let { stringResource(R.string.info_duration_min, it) }
     val infoRows = buildList {
-        statusLabel(anime.status).takeIf { it.isNotEmpty() }?.let { add("الحالة" to it) }
-        formatLabel(anime).takeIf { it.isNotEmpty() }?.let { add("النوع" to it) }
-        anime.episodes?.takeIf { it > 0 }?.let { add("عدد الحلقات" to it.toString()) }
-        anime.duration?.let { add("مدة الحلقة" to "$it د") }
-        studio?.let { add("الاستوديو" to it) }
-        anime.averageScore?.let { add("التقييم" to "$it%") }
+        statusValue.takeIf { it.isNotEmpty() }?.let { add(statusRowLabel to it) }
+        formatValue.takeIf { it.isNotEmpty() }?.let { add(formatRowLabel to it) }
+        anime.episodes?.takeIf { it > 0 }?.let { add(episodesRowLabel to it.toString()) }
+        durationText?.let { add(durationRowLabel to it) }
+        studio?.let { add(studioRowLabel to it) }
+        anime.averageScore?.let { add(scoreRowLabel to "$it%") }
     }
     if (infoRows.isNotEmpty()) {
         NaghmaCard(modifier = Modifier.fillMaxWidth()) {
@@ -447,9 +459,9 @@ private fun SheetContent(
                     )
                     Text(
                         text = if (translationState is TranslationState.DownloadingModel) {
-                            "جارٍ تنزيل نموذج الترجمة…"
+                            stringResource(R.string.translation_downloading)
                         } else {
-                            "جارٍ الترجمة…"
+                            stringResource(R.string.translation_in_progress)
                         },
                         color = colors.mute,
                         fontSize = 14.sp
@@ -465,7 +477,7 @@ private fun SheetContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = (translationState as TranslationState.Error).message,
+                        text = stringResource(R.string.translation_failed),
                         color = colors.acc,
                         fontSize = 14.sp,
                         modifier = Modifier.weight(1f)
@@ -476,7 +488,7 @@ private fun SheetContent(
                         modifier = Modifier.tapClickable { onTranslateClick() }
                     ) {
                         Text(
-                            text = "إعادة المحاولة",
+                            text = stringResource(R.string.retry),
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
@@ -495,7 +507,7 @@ private fun SheetContent(
                             .tapClickable { onTranslateClick() }
                     ) {
                         Text(
-                            text = "ترجمة إلى العربية",
+                            text = stringResource(R.string.translate_to_arabic),
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
@@ -507,7 +519,7 @@ private fun SheetContent(
         }
         if (translation != null) {
             Text(
-                text = "الترجمة إلى العربية",
+                text = stringResource(R.string.arabic_translation),
                 color = colors.mute,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
@@ -526,7 +538,7 @@ private fun SheetContent(
 
     // Characters: top 8, Arabic voice actor first when available, else Japanese
     if (richDetails != null && richDetails.characters.isNotEmpty()) {
-        SectionTitle("الشخصيات")
+        SectionTitle(stringResource(R.string.characters))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -577,7 +589,7 @@ private fun SheetContent(
 
     // Related parts: PREQUEL / SEQUEL as tappable rows opening their details
     if (richDetails != null && richDetails.relations.isNotEmpty()) {
-        SectionTitle("الأجزاء المرتبطة")
+        SectionTitle(stringResource(R.string.related_parts))
         NaghmaCard(modifier = Modifier.fillMaxWidth()) {
             Column {
                 richDetails.relations.forEachIndexed { index, related ->
@@ -593,7 +605,7 @@ private fun SheetContent(
 
     // Similar anime: horizontal carousel, tappable
     if (richDetails != null && richDetails.similar.isNotEmpty()) {
-        SectionTitle("أنميات مشابهة")
+        SectionTitle(stringResource(R.string.similar_anime))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -660,7 +672,7 @@ private fun SheetContent(
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = if (isFollowed) "تتم متابعته" else "متابعة الأنمي",
+            text = if (isFollowed) stringResource(R.string.follow_cta_following) else stringResource(R.string.follow_cta_follow),
             color = if (isFollowed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 else Color.White,
             fontWeight = FontWeight.SemiBold,
@@ -700,7 +712,7 @@ private fun SheetContent(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "إضافة إلى التقويم",
+                text = stringResource(R.string.add_to_calendar),
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 18.sp,
@@ -750,7 +762,7 @@ private fun SheetContent(
         }
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = if (isSharing) "جارٍ تجهيز البطاقة…" else "مشاركة بطاقة الأنمي",
+            text = if (isSharing) stringResource(R.string.preparing_card) else stringResource(R.string.share_card),
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.SemiBold,
             fontSize = 18.sp,
@@ -797,8 +809,8 @@ private fun RelationRow(related: RelatedAnime, isFirst: Boolean, onClick: () -> 
                 )
                 Text(
                     text = when (related.relationType) {
-                        "PREQUEL" -> "الجزء السابق"
-                        "SEQUEL" -> "الجزء التالي"
+                        "PREQUEL" -> stringResource(R.string.relation_prequel)
+                        "SEQUEL" -> stringResource(R.string.relation_sequel)
                         else -> related.relationType
                     },
                     style = MaterialTheme.typography.bodySmall,
