@@ -265,4 +265,10 @@
     <string name="widget_no_next">لا توجد حلقات قادمة</string>
     <string name="widget_empty">لا توجد حلقات اليوم</string>
     <string name="episode_expected_msg">الحلقة %1$d من %2$s متوقعة قريباً</string>
+
+    <!-- Browse (huge library) -->
+    <string name="browse_title">المكتبة</string>
+    <string name="browse_all_title">تصفح كل الأنميات</string>
+    <string name="browse_all_subtitle">مكتبة ضخمة بكل الأنميات ومواسمها</string>
+    <string name="browse_end">هذه كل النتائج</string>
 </resources>
