@@ -57,7 +57,12 @@ import kotlinx.coroutines.CancellationException
  * uses, and it never leaves the app.
  */
 @Composable
-fun TrailerPlayer(videoId: String, site: String?, modifier: Modifier = Modifier) {
+fun TrailerPlayer(
+    videoId: String,
+    site: String?,
+    title: String? = null,
+    modifier: Modifier = Modifier,
+) {
     // Retry re-keys the state + effect below, starting a fresh resolve.
     var attempt by remember(videoId, site) { mutableIntStateOf(0) }
 
@@ -66,7 +71,7 @@ fun TrailerPlayer(videoId: String, site: String?, modifier: Modifier = Modifier)
         videoId, site, attempt,
     ) {
         value = try {
-            val stream = TrailerStreamResolver.resolve(site, videoId)
+            val stream = TrailerStreamResolver.resolve(site, videoId, title)
             TrailerUiState.Ready(stream)
         } catch (e: CancellationException) {
             throw e

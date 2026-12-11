@@ -394,6 +394,7 @@ private fun SheetContent(
                 TrailerPlayer(
                     videoId = trailerId,
                     site = trailerSite,
+                    title = displayTitle(anime),
                     modifier = Modifier.matchParentSize()
                 )
             } else {
