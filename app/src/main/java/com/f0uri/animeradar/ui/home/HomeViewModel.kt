@@ -61,6 +61,17 @@ class HomeViewModel(private val repository: AnimeRepository) : ViewModel() {
 
     private var searchJob: Job? = null
 
+    // Unlimited home sections: each section pages endlessly as the user
+    // scrolls its rail/list (page counters + in-flight guards).
+    private var trendingPage = 1
+    private var upcomingPage = 1
+    private var topScoredPage = 1
+    private var oldAnimePage = 1
+    private var loadingMoreTrending = false
+    private var loadingMoreUpcoming = false
+    private var loadingMoreTopScored = false
+    private var loadingMoreOldAnime = false
+
     init {
         loadHome()
         viewModelScope.launch {
@@ -74,6 +85,10 @@ class HomeViewModel(private val repository: AnimeRepository) : ViewModel() {
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
+            trendingPage = 1
+            upcomingPage = 1
+            topScoredPage = 1
+            oldAnimePage = 1
             val trendingResult = repository.getHomeAiringTrending()
             val upcomingResult = repository.getHomeUpcoming()
             val topResult = repository.getHomeTopScored()
@@ -154,4 +169,73 @@ class HomeViewModel(private val repository: AnimeRepository) : ViewModel() {
     }
 
     fun refresh() = loadHome()
+
+    /** Appends the next page of a home section (unlimited scrolling). */
+    private fun loadMoreSection(
+        isLoading: () -> Boolean,
+        setLoading: (Boolean) -> Unit,
+        nextPage: () -> Int,
+        advancePage: () -> Unit,
+        fetch: suspend (Int) -> Result<List<AnimeEntity>>,
+        current: () -> List<AnimeEntity>,
+        append: (List<AnimeEntity>) -> Unit
+    ) {
+        if (isLoading() || _isLoading.value) return
+        setLoading(true)
+        viewModelScope.launch {
+            try {
+                val result = fetch(nextPage())
+                result.onSuccess { more ->
+                    if (more.isNotEmpty()) {
+                        advancePage()
+                        append((current() + more).distinctBy { it.id })
+                    }
+                }
+            } catch (e: Exception) {
+                // Keep what is already shown; next scroll retries.
+            } finally {
+                setLoading(false)
+            }
+        }
+    }
+
+    fun loadMoreTrending() = loadMoreSection(
+        isLoading = { loadingMoreTrending },
+        setLoading = { loadingMoreTrending = it },
+        nextPage = { trendingPage + 1 },
+        advancePage = { trendingPage++ },
+        fetch = { repository.getHomeAiringTrending(it) },
+        current = { _trending.value },
+        append = { _trending.value = it }
+    )
+
+    fun loadMoreUpcoming() = loadMoreSection(
+        isLoading = { loadingMoreUpcoming },
+        setLoading = { loadingMoreUpcoming = it },
+        nextPage = { upcomingPage + 1 },
+        advancePage = { upcomingPage++ },
+        fetch = { repository.getHomeUpcoming(it) },
+        current = { _upcoming.value },
+        append = { _upcoming.value = it }
+    )
+
+    fun loadMoreTopScored() = loadMoreSection(
+        isLoading = { loadingMoreTopScored },
+        setLoading = { loadingMoreTopScored = it },
+        nextPage = { topScoredPage + 1 },
+        advancePage = { topScoredPage++ },
+        fetch = { repository.getHomeTopScored(it) },
+        current = { _topScored.value },
+        append = { _topScored.value = it }
+    )
+
+    fun loadMoreOldAnime() = loadMoreSection(
+        isLoading = { loadingMoreOldAnime },
+        setLoading = { loadingMoreOldAnime = it },
+        nextPage = { oldAnimePage + 1 },
+        advancePage = { oldAnimePage++ },
+        fetch = { repository.getHomeOldAnime(it) },
+        current = { _oldAnime.value },
+        append = { _oldAnime.value = it }
+    )
 }

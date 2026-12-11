@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,11 +33,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -357,7 +360,8 @@ fun HomeScreen(
                     item {
                         PosterCarousel(
                             animeList = trending,
-                            onAnimeClick = onAnimeClick
+                            onAnimeClick = onAnimeClick,
+                            onLoadMore = { viewModel.loadMoreTrending() }
                         )
                     }
                     // Section 2: قريبًا
@@ -369,7 +373,8 @@ fun HomeScreen(
                     item {
                         PosterCarousel(
                             animeList = upcoming,
-                            onAnimeClick = onAnimeClick
+                            onAnimeClick = onAnimeClick,
+                            onLoadMore = { viewModel.loadMoreUpcoming() }
                         )
                     }
                     // Section 3: الأعلى تقييمًا (HTML sec + list)
@@ -390,6 +395,15 @@ fun HomeScreen(
                             )
                         }
                     }
+                    // Unlimited top-scored: reaching this sentinel loads
+                    // the next page automatically.
+                    if (topScored.isNotEmpty()) {
+                        item {
+                            LaunchedEffect(topScored.size) {
+                                viewModel.loadMoreTopScored()
+                            }
+                        }
+                    }
                     // Section 4: الأنميات القديمة (finished, most popular)
                     item {
                         Box(modifier = Modifier.padding(horizontal = 20.dp)) {
@@ -399,7 +413,8 @@ fun HomeScreen(
                     item {
                         PosterCarousel(
                             animeList = oldAnime,
-                            onAnimeClick = onAnimeClick
+                            onAnimeClick = onAnimeClick,
+                            onLoadMore = { viewModel.loadMoreOldAnime() }
                         )
                     }
                     // Browse all: entry to the huge library + seasons.
@@ -463,13 +478,27 @@ private fun BrowseAllRow(onClick: () -> Unit) {
 }
 
 /** Horizontal poster carousel, 14dp gap, edge-to-edge bleed (HTML .car).
- *  LazyRow so only visible posters compose (smooth scroll + fast start). */
+ *  LazyRow so only visible posters compose (smooth scroll + fast start).
+ *  Unlimited: nearing the end loads the next page automatically. */
 @Composable
 private fun PosterCarousel(
     animeList: List<AnimeEntity>,
-    onAnimeClick: (Int) -> Unit
+    onAnimeClick: (Int) -> Unit,
+    onLoadMore: () -> Unit = {}
 ) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(listState, animeList.size) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
+            .collect { lastVisible ->
+                if (lastVisible != null && animeList.isNotEmpty() &&
+                    lastVisible >= animeList.size - 5
+                ) {
+                    onLoadMore()
+                }
+            }
+    }
     LazyRow(
+        state = listState,
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp)
