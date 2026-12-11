@@ -81,16 +81,29 @@ class AnimeRepository(
     suspend fun getDaySchedule(fromSec: Long, toSec: Long, page: Int): Result<com.f0uri.animeradar.data.api.DayScheduleResult> =
         anilistClient.getDaySchedule(fromSec, toSec, page)
 
-    /** Fetches one anime from the network and caches it in Room. */
+    /**
+     * Fetches one anime from the network and caches it in Room.
+     * Never throws outward: a network failure, an empty flow, or a DB
+     * insert failure all come back as Result.failure (the details sheet
+     * shows the generic error instead of crashing).
+     */
     suspend fun fetchAnimeById(animeId: Int): Result<AnimeEntity?> {
-        val result = anilistClient.getAnimeById(animeId).first()
-        result.onSuccess { anime -> anime?.let { animeDao.insert(it) } }
-        return result
+        return try {
+            val result = anilistClient.getAnimeById(animeId).first()
+            result.onSuccess { anime -> anime?.let { animeDao.insert(it) } }
+            result
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     /** Rich details (trailer, characters, relations, similar) for one anime. */
     suspend fun getMediaDetails(animeId: Int): Result<com.f0uri.animeradar.data.api.MediaRichDetails> =
         anilistClient.getMediaDetails(animeId)
+
+    /** Browse: one page of the huge library (popularity order, optional season). */
+    suspend fun getBrowsePage(page: Int, season: String?, seasonYear: Int?): Result<com.f0uri.animeradar.data.api.BrowsePageResult> =
+        anilistClient.getBrowsePage(page, season, seasonYear)
 
     /** Advanced filter: genre + season + year, or studio (Studio query). */
     suspend fun filterAnime(
