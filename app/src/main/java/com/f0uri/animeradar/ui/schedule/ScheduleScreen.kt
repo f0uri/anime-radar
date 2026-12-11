@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material3.CircularProgressIndicator
@@ -90,19 +91,21 @@ fun ScheduleScreen(
 
         // Day strip: 7 days from today, first one labelled «اليوم» —
         // pill chips (reference IosChip shape), selected in red. The
-        // strip sits on a distinct solid bar (card color + divider) so
-        // scrolled episodes visibly disappear behind it instead of
+        // strip sits on a rounded pill bar (like the bottom tab bar)
+        // so scrolled episodes visibly disappear behind it instead of
         // colliding with floating circles on the plain background.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 4.dp)
+                .clip(RoundedCornerShape(percent = 50))
                 .background(colors.card)
         ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             days.forEachIndexed { index, date ->
@@ -133,12 +136,6 @@ fun ScheduleScreen(
                 }
             }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(0.5.dp)
-                .background(colors.sep)
-        )
         }
 
         when {
