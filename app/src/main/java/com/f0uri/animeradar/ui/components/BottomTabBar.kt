@@ -31,6 +31,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
+import com.f0uri.animeradar.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -59,9 +63,9 @@ fun BottomTabBar(
 ) {
     val haptic = LocalHapticFeedback.current
     val tabs = listOf(
-        Triple(NaghmaTab.ANIME, Icons.Filled.Home, "الأنمي"),
-        Triple(NaghmaTab.SCHEDULE, Icons.Filled.CalendarToday, "الجدول"),
-        Triple(NaghmaTab.FOLLOWING, Icons.Filled.Notifications, "متابعاتي")
+        Triple(NaghmaTab.ANIME, Icons.Filled.Home, R.string.tab_anime),
+        Triple(NaghmaTab.SCHEDULE, Icons.Filled.CalendarToday, R.string.tab_schedule),
+        Triple(NaghmaTab.FOLLOWING, Icons.Filled.Notifications, R.string.tab_following)
     )
     val selectedIndex = tabs.indexOfFirst { it.first == current }.coerceAtLeast(0)
 
@@ -74,17 +78,18 @@ fun BottomTabBar(
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.45f))
             .padding(5.dp)
     ) {
-        // Thumb: one third of the inner width; in RTL it slides left.
+        // Thumb: one third of the inner width. In RTL (Arabic) it slides
+        // left from the right edge; in LTR (English) it slides right.
         val thumbWidth = (maxWidth - 10.dp) / 3
+        val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         val thumbX by animateDpAsState(
-            targetValue = thumbWidth * -selectedIndex.toFloat(),
+            targetValue = if (isRtl) thumbWidth * -selectedIndex.toFloat() else thumbWidth * selectedIndex.toFloat(),
             animationSpec = spring(stiffness = 300f, dampingRatio = 0.8f),
             label = "tabThumb"
         )
-        // absoluteOffset, NOT offset: offset is RTL-mirrored, and this app
-        // is forced RTL, so a negative x pushed the thumb off the right
-        // edge instead of sliding it left — the thumb vanished on the
-        // other tabs and only ever showed on the first.
+        // absoluteOffset, NOT offset: offset is RTL-mirrored, so with the
+        // direction-dependent sign above the thumb lands on the selected
+        // tab in both RTL (Arabic) and LTR (English).
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
@@ -94,11 +99,11 @@ fun BottomTabBar(
                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
         )
         Row(modifier = Modifier.fillMaxWidth()) {
-            tabs.forEach { (tab, icon, label) ->
+            tabs.forEach { (tab, icon, labelRes) ->
                 TabItem(
                     selected = tab == current,
                     icon = icon,
-                    label = label,
+                    label = stringResource(labelRes),
                     retapTick = retapTick,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
