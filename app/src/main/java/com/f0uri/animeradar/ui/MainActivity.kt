@@ -68,6 +68,8 @@ import com.f0uri.animeradar.data.api.JikanApiClient
 import com.f0uri.animeradar.data.db.AnimeDatabase
 import com.f0uri.animeradar.data.repository.AnimeRepository
 import com.f0uri.animeradar.sync.SyncWorker
+import com.f0uri.animeradar.ui.browse.BrowseScreen
+import com.f0uri.animeradar.ui.browse.BrowseViewModel
 import com.f0uri.animeradar.ui.details.AnimeDetailsSheet
 import com.f0uri.animeradar.ui.home.HomeScreen
 import com.f0uri.animeradar.ui.home.HomeViewModel
@@ -194,8 +196,9 @@ fun AnimeRadarApp() {
     // and let the tab bar pulse the selected tab instead of doing nothing.
     var retapTick by remember { mutableStateOf(0) }
 
-    // Hide tab bar on the settings screen
-    val showTabBar = currentRoute != "settings"
+    // Hide tab bar on the settings screen and on Browse (full screen,
+    // closed with its back arrow). The 3 tabs stay exactly as they are.
+    val showTabBar = currentRoute != "settings" && currentRoute != "browse"
 
     // Layout direction follows the app language — RTL for Arabic, LTR
     // for English — not the phone's system language, otherwise Arabic
@@ -254,7 +257,8 @@ fun AnimeRadarApp() {
                             isDarkTheme = isDarkTheme,
                             onThemeToggle = onThemeToggle,
                             onSettingsClick = { navController.navigate("settings") },
-                            onAnimeClick = { animeId -> selectedAnimeId = animeId }
+                            onAnimeClick = { animeId -> selectedAnimeId = animeId },
+                            onBrowseClick = { navController.navigate("browse") }
                         )
                     }
 
@@ -297,6 +301,19 @@ fun AnimeRadarApp() {
                         SettingsScreen(
                             viewModel = settingsViewModel,
                             onThemeChanged = { isDark -> isDarkTheme = isDark }
+                        )
+                    }
+
+                    // Huge library: full screen, NOT a 4th tab.
+                    composable("browse") {
+                        val viewModel: BrowseViewModel = viewModel(factory = viewModelFactory { initializer { BrowseViewModel(repository) } })
+                        BrowseScreen(
+                            viewModel = viewModel,
+                            isDarkTheme = isDarkTheme,
+                            onThemeToggle = onThemeToggle,
+                            onSettingsClick = { navController.navigate("settings") },
+                            onBackClick = { navController.popBackStack() },
+                            onAnimeClick = { animeId -> selectedAnimeId = animeId }
                         )
                     }
                 }
