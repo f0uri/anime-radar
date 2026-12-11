@@ -156,6 +156,12 @@ fun AnimeRadarApp() {
         factory = viewModelFactory { initializer { SettingsViewModel(context) } }
     )
     val notificationsEnabled by settingsViewModel.notificationsEnabled.collectAsState()
+    val availableUpdate by settingsViewModel.availableUpdate.collectAsState()
+    // Silent update check on start: Home banner + one notification per
+    // new version, so updates are never discovered by accident.
+    LaunchedEffect(Unit) {
+        settingsViewModel.checkForUpdatesSilently()
+    }
     // Language: when the saved language changes, recreate so the new
     // locale + layout direction apply immediately (no manual restart).
     val language by settingsViewModel.language.collectAsState()
@@ -258,7 +264,9 @@ fun AnimeRadarApp() {
                             onThemeToggle = onThemeToggle,
                             onSettingsClick = { navController.navigate("settings") },
                             onAnimeClick = { animeId -> selectedAnimeId = animeId },
-                            onBrowseClick = { navController.navigate("browse") }
+                            onBrowseClick = { navController.navigate("browse") },
+                            updateVersion = availableUpdate?.version,
+                            onUpdateClick = { navController.navigate("settings") }
                         )
                     }
 
