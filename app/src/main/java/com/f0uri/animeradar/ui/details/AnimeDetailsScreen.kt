@@ -361,11 +361,20 @@ private fun SheetContent(
         Spacer(modifier = Modifier.height(14.dp))
     }
 
-    // Trailer (YouTube): thumbnail + play button, opens an in-app WebView player
+    // Trailer: thumbnail + play button, opens an in-app WebView player.
+    // AniList trailers live on YouTube or Dailymotion — both play inside
+    // the app, never by sending the user out.
     val trailerId = richDetails?.trailerId
-    if (richDetails?.trailerSite == "youtube" && !trailerId.isNullOrBlank()) {
+    val trailerSite = richDetails?.trailerSite
+    if ((trailerSite == "youtube" || trailerSite == "dailymotion") &&
+        !trailerId.isNullOrBlank()
+    ) {
         val thumbUrl = richDetails.trailerThumbnail
-            ?: "https://i.ytimg.com/vi/$trailerId/hqdefault.jpg"
+            ?: if (trailerSite == "youtube") {
+                "https://i.ytimg.com/vi/$trailerId/hqdefault.jpg"
+            } else {
+                "https://www.dailymotion.com/thumbnail/video/$trailerId"
+            }
         SectionTitle(stringResource(R.string.trailer))
         Box(
             modifier = Modifier
@@ -400,7 +409,11 @@ private fun SheetContent(
             }
         }
         if (showTrailer) {
-            TrailerPlayerDialog(videoId = trailerId, onDismiss = { showTrailer = false })
+            TrailerPlayerDialog(
+                videoId = trailerId,
+                site = trailerSite,
+                onDismiss = { showTrailer = false }
+            )
         }
     }
 
@@ -828,9 +841,16 @@ private fun RelationRow(related: RelatedAnime, isFirst: Boolean, onClick: () -> 
     }
 }
 
-/** In-app YouTube player for the trailer (no API key, nocookie embed). */
+/**
+ * In-app trailer player (YouTube nocookie / Dailymotion embed, no API key).
+ *
+ * The embed is loaded as an iframe page with a real base URL: loading the
+ * embed URL directly sends no Referer/origin and YouTube answers with
+ * error 153 («خطأ في إعدادات مشغّل الفيديو») plus a "watch on YouTube"
+ * button. With the iframe + base URL it plays inside the app.
+ */
 @Composable
-private fun TrailerPlayerDialog(videoId: String, onDismiss: () -> Unit) {
+private fun TrailerPlayerDialog(videoId: String, site: String?, onDismiss: () -> Unit) {
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -871,6 +891,8 @@ private fun TrailerPlayerDialog(videoId: String, onDismiss: () -> Unit) {
                                     url.contains("googlevideo.com") ||
                                     url.contains("ytimg.com") ||
                                     url.contains("gstatic.com") ||
+                                    url.contains("dailymotion.com") ||
+                                    url.contains("dmcdn.net") ||
                                     url.startsWith("data:") ||
                                     url.startsWith("blob:") ||
                                     url.startsWith("about:")
@@ -880,7 +902,29 @@ private fun TrailerPlayerDialog(videoId: String, onDismiss: () -> Unit) {
                                 return !allowed
                             }
                         }
-                        loadUrl("https://www.youtube-nocookie.com/embed/$videoId?autoplay=1&rel=0&playsinline=1&modestbranding=1")
+                        val embedUrl = if (site == "dailymotion") {
+                            "https://www.dailymotion.com/embed/video/$videoId?autoplay=1"
+                        } else {
+                            "https://www.youtube-nocookie.com/embed/$videoId" +
+                                "?autoplay=1&rel=0&playsinline=1&modestbranding=1"
+                        }
+                        val html = """
+                            <html><head>
+                            <meta name="viewport" content="width=device-width, initial-scale=1">
+                            </head><body style="margin:0;padding:0;background:#000">
+                            <iframe width="100%" height="100%" src="$embedUrl"
+                              frameborder="0"
+                              allow="autoplay; encrypted-media; picture-in-picture"
+                              allowfullscreen></iframe>
+                            </body></html>
+                        """.trimIndent()
+                        loadDataWithBaseURL(
+                            "https://www.youtube-nocookie.com",
+                            html,
+                            "text/html",
+                            "utf-8",
+                            null
+                        )
                     }
                 },
                 modifier = Modifier.matchParentSize(),
