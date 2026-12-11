@@ -6,6 +6,7 @@ import com.f0uri.animeradar.data.db.AnimeEntity
 import com.f0uri.animeradar.data.repository.AnimeRepository
 import java.time.LocalDate
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -41,6 +42,7 @@ class BrowseViewModel(private val repository: AnimeRepository) : ViewModel() {
 
     private var page = 1
     private var loadJob: Job? = null
+    private var debounceJob: Job? = null
 
     init {
         loadPage(reset = true)
@@ -49,7 +51,7 @@ class BrowseViewModel(private val repository: AnimeRepository) : ViewModel() {
     fun selectSeason(season: String) {
         if (season == _season.value) return
         _season.value = season
-        reload()
+        scheduleReload()
     }
 
     /** Steps the season year; clamped so the picker cannot run away. */
@@ -58,7 +60,22 @@ class BrowseViewModel(private val repository: AnimeRepository) : ViewModel() {
         val next = (_seasonYear.value + delta).coerceIn(1990, now + 1)
         if (next == _seasonYear.value) return
         _seasonYear.value = next
-        reload()
+        scheduleReload()
+    }
+
+    /**
+     * Season/year taps update instantly but only hit the server after
+     * 700ms idle — stepping back many years used to fire a request per
+     * tap and trip AniList's rate limit («تعذر الاتصال بالخادم»).
+     */
+    private fun scheduleReload() {
+        debounceJob?.cancel()
+        _isLoading.value = true
+        _error.value = null
+        debounceJob = viewModelScope.launch {
+            delay(700)
+            reload()
+        }
     }
 
     fun loadMore() {
