@@ -298,7 +298,6 @@ fun HomeScreen(
                 error != null && trending.isEmpty() && upcoming.isEmpty() && topScored.isEmpty() && oldAnime.isEmpty() -> {
                     item {
                         ErrorBlock(
-                            message = error ?: "تعذر الاتصال بالخادم",
                             onRetry = { viewModel.refresh() }
                         )
                     }
@@ -434,7 +433,7 @@ private fun LoadingBlock() {
 }
 
 @Composable
-private fun ErrorBlock(message: String, onRetry: () -> Unit) {
+private fun ErrorBlock(onRetry: () -> Unit) {
     val colors = naghmaColors()
     Column(
         modifier = Modifier
@@ -448,14 +447,6 @@ private fun ErrorBlock(message: String, onRetry: () -> Unit) {
             color = colors.mute,
             fontSize = 17.sp,
             textAlign = TextAlign.Center
-        )
-        Text(
-            text = message,
-            color = colors.mute,
-            fontSize = 12.sp,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
         )
         IosChip(
             text = "إعادة المحاولة",
