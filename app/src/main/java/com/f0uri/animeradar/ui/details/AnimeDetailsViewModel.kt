@@ -96,7 +96,7 @@ class AnimeDetailsViewModel(
             _isLoading.value = true
             val result = repository.fetchAnimeById(animeId)
             if (result.isFailure && _anime.value == null) {
-                _error.value = result.exceptionOrNull()?.message
+                _error.value = "تعذر الاتصال بالخادم"
             }
             _isLoading.value = false
         }
