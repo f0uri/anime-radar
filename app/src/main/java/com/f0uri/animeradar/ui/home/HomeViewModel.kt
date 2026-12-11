@@ -83,9 +83,7 @@ class HomeViewModel(private val repository: AnimeRepository) : ViewModel() {
             topResult.onSuccess { _topScored.value = it }
             oldResult.onSuccess { _oldAnime.value = it }
             if (_trending.value.isEmpty() && _upcoming.value.isEmpty() && _topScored.value.isEmpty() && _oldAnime.value.isEmpty()) {
-                val firstError = listOf(trendingResult, upcomingResult, topResult, oldResult)
-                    .firstOrNull { it.isFailure }?.exceptionOrNull()
-                _error.value = firstError?.message ?: "تعذر الاتصال بالخادم"
+                _error.value = "تعذر الاتصال بالخادم"
             }
             _isLoading.value = false
         }
@@ -106,7 +104,7 @@ class HomeViewModel(private val repository: AnimeRepository) : ViewModel() {
             val result = repository.searchNetwork(trimmed)
             if (_searchQuery.value.trim() != trimmed) return@launch
             result.onSuccess { _searchResults.value = it }
-                .onFailure { _error.value = it.message }
+                .onFailure { _error.value = "تعذر الاتصال بالخادم" }
             _isSearching.value = false
         }
     }
@@ -136,7 +134,7 @@ class HomeViewModel(private val repository: AnimeRepository) : ViewModel() {
                 studio = filter.studio.ifBlank { null }
             )
             result.onSuccess { _filterResults.value = it }
-                .onFailure { _error.value = it.message }
+                .onFailure { _error.value = "تعذر الاتصال بالخادم" }
             _isFiltering.value = false
         }
     }
@@ -151,7 +149,7 @@ class HomeViewModel(private val repository: AnimeRepository) : ViewModel() {
         viewModelScope.launch {
             repository.getSurpriseAnime()
                 .onSuccess { anime -> anime?.let { onAnimeClick(it.id) } }
-                .onFailure { _error.value = it.message }
+                .onFailure { _error.value = "تعذر الاتصال بالخادم" }
         }
     }
 
