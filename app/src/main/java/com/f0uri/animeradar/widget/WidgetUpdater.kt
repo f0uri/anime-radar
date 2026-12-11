@@ -75,10 +75,10 @@ object WidgetUpdater {
                     ?: next.second.titleRomaji
                 views.setTextViewText(
                     R.id.widget_countdown,
-                    "الحلقة القادمة: $title — ${timeUntilText(next.first)}"
+                    context.getString(R.string.widget_next, title, timeUntilText(context, next.first))
                 )
             } else {
-                views.setTextViewText(R.id.widget_countdown, "لا توجد حلقات قادمة")
+                views.setTextViewText(R.id.widget_countdown, context.getString(R.string.widget_no_next))
             }
 
             if (todays.isEmpty()) {
