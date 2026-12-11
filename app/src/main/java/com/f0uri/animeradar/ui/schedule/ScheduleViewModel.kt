@@ -82,7 +82,7 @@ class ScheduleViewModel(private val repository: AnimeRepository) : ViewModel() {
                 _episodesByDay.value = _episodesByDay.value + (index to (current + data.items))
                 _hasMoreByDay.value = _hasMoreByDay.value + (index to data.hasNextPage)
             }.onFailure {
-                if (!loadMore) _error.value = it.message
+                if (!loadMore) _error.value = "تعذر الاتصال بالخادم"
             }
             _isLoading.value = false
         }
