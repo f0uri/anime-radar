@@ -1,5 +1,6 @@
 package com.f0uri.animeradar.ui.common
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import com.f0uri.animeradar.R
 import com.f0uri.animeradar.data.db.AnimeEntity
 import com.f0uri.animeradar.ui.components.CoverArt
 import com.f0uri.animeradar.ui.components.IosIconButton
@@ -51,29 +54,57 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 // ===== Labels (Claude HTML: ST / FM / ttl) =====
+// The @Composable overloads resolve labels through string resources for
+// UI code; the Context overloads do the same for non-composable callers
+// (share card, widget). Never hardcode a user-visible label here.
 
 /** Display title: English first, Romaji fallback (HTML ttl). */
 fun displayTitle(anime: AnimeEntity): String =
     anime.titleEnglish?.takeIf { it.isNotBlank() } ?: anime.titleRomaji
 
+@Composable
 fun statusLabel(status: String?): String = when (status) {
-    "RELEASING" -> "يُعرض الآن"
-    "FINISHED" -> "مكتمل"
-    "NOT_YET_RELEASED" -> "قريبًا"
-    "CANCELLED" -> "ملغى"
-    "HIATUS" -> "متوقف مؤقتًا"
+    "RELEASING" -> stringResource(R.string.status_releasing)
+    "FINISHED" -> stringResource(R.string.status_finished)
+    "NOT_YET_RELEASED" -> stringResource(R.string.status_upcoming)
+    "CANCELLED" -> stringResource(R.string.status_cancelled)
+    "HIATUS" -> stringResource(R.string.status_hiatus)
     else -> ""
 }
 
+fun statusLabel(context: Context, status: String?): String = when (status) {
+    "RELEASING" -> context.getString(R.string.status_releasing)
+    "FINISHED" -> context.getString(R.string.status_finished)
+    "NOT_YET_RELEASED" -> context.getString(R.string.status_upcoming)
+    "CANCELLED" -> context.getString(R.string.status_cancelled)
+    "HIATUS" -> context.getString(R.string.status_hiatus)
+    else -> ""
+}
+
+@Composable
 fun formatLabel(anime: AnimeEntity): String {
     val format = when (anime.format) {
-        "TV" -> "مسلسل"
-        "TV_SHORT" -> "قصير"
-        "MOVIE" -> "فيلم"
+        "TV" -> stringResource(R.string.format_tv)
+        "TV_SHORT" -> stringResource(R.string.format_tv_short)
+        "MOVIE" -> stringResource(R.string.format_movie)
         "OVA" -> "OVA"
         "ONA" -> "ONA"
-        "SPECIAL" -> "خاص"
-        "MUSIC" -> "موسيقى"
+        "SPECIAL" -> stringResource(R.string.format_special)
+        "MUSIC" -> stringResource(R.string.format_music)
+        else -> ""
+    }
+    return format + (anime.seasonYear?.let { " · $it" } ?: "")
+}
+
+fun formatLabel(context: Context, anime: AnimeEntity): String {
+    val format = when (anime.format) {
+        "TV" -> context.getString(R.string.format_tv)
+        "TV_SHORT" -> context.getString(R.string.format_tv_short)
+        "MOVIE" -> context.getString(R.string.format_movie)
+        "OVA" -> "OVA"
+        "ONA" -> "ONA"
+        "SPECIAL" -> context.getString(R.string.format_special)
+        "MUSIC" -> context.getString(R.string.format_music)
         else -> ""
     }
     return format + (anime.seasonYear?.let { " · $it" } ?: "")
@@ -81,17 +112,33 @@ fun formatLabel(anime: AnimeEntity): String {
 
 // ===== Time (Claude HTML: left / hm / fd) =====
 
-/** "بعد 2 يوم 3 س" / "بعد 5 س 10 د" / "بعد 30 د" / "الآن" (HTML left). */
-fun timeUntilText(airingAtMs: Long, nowMs: Long = System.currentTimeMillis()): String {
+/**
+ * "بعد 2 يوم 3 س" / "in 2d 3h" — the same branch logic for composables
+ * (stringResource) and for non-composable callers (Context.getString).
+ */
+@Composable
+fun timeUntilText(airingAtMs: Long, nowMs: Long = System.currentTimeMillis()): String =
+    buildTimeUntil(airingAtMs, nowMs) { resId, args -> stringResource(resId, *args) }
+
+fun timeUntilText(context: Context, airingAtMs: Long, nowMs: Long = System.currentTimeMillis()): String =
+    buildTimeUntil(airingAtMs, nowMs) { resId, args -> context.getString(resId, *args) }
+
+private fun buildTimeUntil(
+    airingAtMs: Long,
+    nowMs: Long,
+    format: (Int, Array<out Any>) -> String
+): String {
     val s = (airingAtMs - nowMs) / 1000
-    if (s <= 0) return "الآن"
+    if (s <= 0) return format(R.string.time_now, emptyArray())
     val d = s / 86400
     val h = (s % 86400) / 3600
     val m = (s % 3600) / 60
-    return "بعد " + when {
-        d > 0 -> "$d يوم" + if (h > 0) " $h س" else ""
-        h > 0 -> "$h س" + if (m > 0) " $m د" else ""
-        else -> "${maxOf(1, m)} د"
+    return when {
+        d > 0 -> if (h > 0) format(R.string.time_in_days_hours, arrayOf(d, h))
+            else format(R.string.time_in_days, arrayOf(d))
+        h > 0 -> if (m > 0) format(R.string.time_in_hours_minutes, arrayOf(h, m))
+            else format(R.string.time_in_hours, arrayOf(h))
+        else -> format(R.string.time_in_minutes, arrayOf(maxOf(1, m)))
     }
 }
 
@@ -104,18 +151,28 @@ fun formatTimeHHmm(airingAtMs: Long, zone: ZoneId = ZoneId.systemDefault()): Str
 private val arabicLatnLocale: Locale =
     Locale.Builder().setLanguage("ar").setExtension('u', "nu-latn").build()
 
-/** "الثلاثاء، 15 ديسمبر، 21:30" (HTML fd, ar-u-nu-latn). */
+/**
+ * Full date, e.g. "الثلاثاء، 15 ديسمبر، 21:30" in Arabic (ar-u-nu-latn,
+ * Latin digits) or "Tuesday, 15 December, 21:30" in English. Follows the
+ * app language (Locale.getDefault, set by LocaleHelper), not a hardcoded
+ * locale.
+ */
 fun formatFullDate(airingAtMs: Long, zone: ZoneId = ZoneId.systemDefault()): String {
-    val formatter = DateTimeFormatter.ofPattern("EEEE، d MMMM، HH:mm", arabicLatnLocale)
+    val useArabic = Locale.getDefault().language == "ar"
+    val formatter = DateTimeFormatter.ofPattern(
+        if (useArabic) "EEEE، d MMMM، HH:mm" else "EEEE, d MMMM, HH:mm",
+        if (useArabic) arabicLatnLocale else Locale.ENGLISH
+    )
     return Instant.ofEpochMilli(airingAtMs).atZone(zone).format(formatter)
 }
 
-/** Poster badge: "الحلقة N · بعد X" or the status label (HTML card). */
+/** Poster badge: "الحلقة N · بعد X" / "Episode N · in X", or the status label (HTML card). */
+@Composable
 fun nextEpisodeBadge(anime: AnimeEntity): String {
     val ep = anime.nextAiringEpisode
     val at = anime.nextAiringAt
     return if (ep != null && at != null) {
-        "الحلقة $ep · ${timeUntilText(at)}"
+        stringResource(R.string.episode_badge, ep, timeUntilText(at))
     } else {
         statusLabel(anime.status).ifEmpty { formatLabel(anime) }
     }
@@ -159,7 +216,7 @@ fun ScreenHeader(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Settings,
-                        contentDescription = "الإعدادات",
+                        contentDescription = stringResource(R.string.settings),
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(24.dp)
                     )
@@ -177,7 +234,7 @@ fun ScreenHeader(
                     Icon(
                         imageVector = if (isDarkTheme) Icons.Filled.WbSunny
                             else Icons.Filled.DarkMode,
-                        contentDescription = "تغيير المظهر",
+                        contentDescription = stringResource(R.string.theme_cd),
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(24.dp)
                     )
@@ -206,7 +263,7 @@ fun FollowBellButton(
             Icon(
                 imageVector = if (followed) Icons.Filled.NotificationsActive
                     else Icons.Filled.Notifications,
-                contentDescription = "متابعة",
+                contentDescription = stringResource(R.string.follow_cd),
                 tint = colors.acc,
                 modifier = Modifier.size(24.dp)
             )
