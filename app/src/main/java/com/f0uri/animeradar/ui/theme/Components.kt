@@ -40,6 +40,8 @@ import com.f0uri.animeradar.ui.theme.hueGradient
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import androidx.compose.ui.res.stringResource
+import com.f0uri.animeradar.R
 
 /**
  * Shared building blocks. Every visual here is the corresponding component
@@ -214,7 +216,7 @@ fun NaghmaErrorState(
         )
         onRetry?.let {
             Spacer(modifier = Modifier.height(16.dp))
-            NaghmaButton(text = "إعادة المحاولة", onClick = it, expanded = false)
+            NaghmaButton(text = stringResource(R.string.retry), onClick = it, expanded = false)
         }
     }
 }
@@ -222,7 +224,7 @@ fun NaghmaErrorState(
 @Composable
 fun NaghmaLoading(
     modifier: Modifier = Modifier,
-    message: String = "جاري التحميل..."
+    message: String = ""
 ) {
     val colors = naghmaColors()
 
@@ -235,12 +237,14 @@ fun NaghmaLoading(
             modifier = Modifier.size(48.dp),
             color = colors.acc
         )
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = message,
-            fontSize = 15.sp,
-            color = colors.mute
-        )
+        if (message.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = message,
+                fontSize = 15.sp,
+                color = colors.mute
+            )
+        }
     }
 }
 
