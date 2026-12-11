@@ -168,7 +168,7 @@ class SettingsViewModel(private val context: Context) : ViewModel() {
                     _updateState.value = UpdateState.NoUpdate
                 }
             } catch (e: Exception) {
-                _updateState.value = UpdateState.Error("تعذر التحقق من التحديثات: ${e.message}")
+                _updateState.value = UpdateState.Error("تعذر التحقق من التحديثات. تأكد من الاتصال وحاول مرة أخرى.")
                 kotlinx.coroutines.delay(3000)
                 _updateState.value = UpdateState.Idle
             }
@@ -214,7 +214,7 @@ class SettingsViewModel(private val context: Context) : ViewModel() {
                     _updateState.value = UpdateState.Idle
                 }
             } catch (e: Exception) {
-                _updateState.value = UpdateState.Error("فشل تثبيت التحديث: ${e.message}")
+                _updateState.value = UpdateState.Error("فشل تثبيت التحديث. حاول مرة أخرى.")
             }
             kotlinx.coroutines.delay(3000)
             if (_updateState.value is UpdateState.Downloading || _updateState.value is UpdateState.Installing || _updateState.value is UpdateState.Error) {
