@@ -46,6 +46,8 @@ import com.f0uri.animeradar.ui.theme.naghmaColors
 import com.f0uri.animeradar.ui.theme.tapClickable
 import com.f0uri.animeradar.util.CalendarHelper
 import java.time.ZoneId
+import androidx.compose.ui.res.stringResource
+import com.f0uri.animeradar.R
 
 @Composable
 fun ScheduleScreen(
@@ -77,7 +79,7 @@ fun ScheduleScreen(
             .padding(top = 30.dp, bottom = 140.dp)
     ) {
         ScreenHeader(
-            title = "الجدول",
+            title = stringResource(R.string.tab_schedule),
             isDarkTheme = isDarkTheme,
             onThemeToggle = onThemeToggle,
             onSettingsClick = onSettingsClick
@@ -107,7 +109,7 @@ fun ScheduleScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = if (index == 0) "اليوم" else viewModel.getDayShortName(date),
+                        text = if (index == 0) stringResource(R.string.today) else viewModel.getDayShortName(date),
                         fontSize = 12.sp,
                         color = if (isSelected) Color.White else colors.mute
                     )
@@ -132,7 +134,7 @@ fun ScheduleScreen(
                 ) {
                     CircularProgressIndicator(color = colors.acc, modifier = Modifier.size(32.dp))
                     Text(
-                        text = "جارٍ التحميل…",
+                        text = stringResource(R.string.loading_dots),
                         color = colors.mute,
                         fontSize = 17.sp,
                         modifier = Modifier.padding(top = 12.dp)
@@ -149,14 +151,14 @@ fun ScheduleScreen(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        text = "تعذر الاتصال بالخادم",
+                        text = stringResource(R.string.connection_error),
                         color = colors.mute,
                         fontSize = 17.sp,
                         textAlign = TextAlign.Center
                     )
                     Box(modifier = Modifier.padding(top = 12.dp)) {
                         IosChip(
-                            text = "إعادة المحاولة",
+                            text = stringResource(R.string.retry),
                             selected = false,
                             onClick = { viewModel.refresh() }
                         )
@@ -165,7 +167,7 @@ fun ScheduleScreen(
             }
             episodes.isEmpty() -> {
                 Text(
-                    text = "لا توجد حلقات في هذا اليوم",
+                    text = stringResource(R.string.no_episodes_on_day),
                     color = colors.mute,
                     fontSize = 17.sp,
                     textAlign = TextAlign.Center,
@@ -189,8 +191,11 @@ fun ScheduleScreen(
                         val aired = airingAtMs < nowMs
                         GroupedAnimeRow(
                             anime = item.anime,
-                            subtitle1 = "الحلقة ${item.episode} · " +
-                                if (aired) "تم العرض" else timeUntilText(airingAtMs),
+                            subtitle1 = stringResource(
+                                R.string.episode_badge,
+                                item.episode,
+                                if (aired) stringResource(R.string.aired) else timeUntilText(airingAtMs)
+                            ),
                             subtitle2 = null,
                             followed = followedIds.contains(item.anime.id),
                             dimmed = aired,
@@ -215,7 +220,7 @@ fun ScheduleScreen(
                                 }) {
                                     Icon(
                                         imageVector = Icons.Filled.CalendarToday,
-                                        contentDescription = "إضافة إلى التقويم",
+                                        contentDescription = stringResource(R.string.add_to_calendar),
                                         tint = colors.acc,
                                         modifier = Modifier.size(24.dp)
                                     )
@@ -234,7 +239,7 @@ fun ScheduleScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 IosChip(
-                                    text = "عرض المزيد",
+                                    text = stringResource(R.string.show_more),
                                     selected = false,
                                     onClick = { viewModel.loadDay(selectedDayIndex, loadMore = true) }
                                 )

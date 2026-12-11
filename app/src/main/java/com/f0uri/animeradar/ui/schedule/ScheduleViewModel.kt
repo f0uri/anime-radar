@@ -104,7 +104,7 @@ class ScheduleViewModel(private val repository: AnimeRepository) : ViewModel() {
 
     /** Short weekday name (Claude HTML weekday:'short'). */
     fun getDayShortName(date: LocalDate): String {
-        val formatter = DateTimeFormatter.ofPattern("EEE", Locale("ar"))
+        val formatter = DateTimeFormatter.ofPattern("EEE", Locale.getDefault())
         return date.format(formatter)
     }
 
