@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -87,13 +88,18 @@ fun ScheduleScreen(
         )
 
         // Day strip: 7 days from today, first one labelled «اليوم» —
-        // pill chips (reference IosChip shape), selected in red. Solid
-        // background bar so scrolled episodes slide cleanly under it
-        // instead of visually colliding with the floating circles.
+        // pill chips (reference IosChip shape), selected in red. The
+        // strip sits on a distinct solid bar (card color + divider) so
+        // scrolled episodes visibly disappear behind it instead of
+        // colliding with floating circles on the plain background.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(colors.card)
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.bg)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -125,6 +131,13 @@ fun ScheduleScreen(
                     )
                 }
             }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(colors.sep)
+        )
         }
 
         when {
