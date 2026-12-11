@@ -26,8 +26,17 @@ object LocaleHelper {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_LANGUAGE, DEFAULT_LANGUAGE) ?: DEFAULT_LANGUAGE
 
-    fun getLocale(context: Context): Locale =
-        Locale.forLanguageTag(getLanguage(context))
+    fun getLocale(context: Context): Locale {
+        val language = getLanguage(context)
+        // Arabic UI with Latin digits (1, 2, 3) everywhere, matching the
+        // times and scores the app already shows — without nu-latn, %d
+        // string formatting renders Arabic-Indic digits (١٢٣).
+        return if (language == "ar") {
+            Locale.Builder().setLanguage("ar").setExtension('u', "nu-latn").build()
+        } else {
+            Locale.forLanguageTag(language)
+        }
+    }
 
     fun isRtl(context: Context): Boolean = getLanguage(context) == "ar"
 
