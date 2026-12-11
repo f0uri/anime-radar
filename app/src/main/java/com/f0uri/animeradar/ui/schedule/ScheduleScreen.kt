@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -188,8 +189,7 @@ fun ScheduleScreen(
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(episodes.size) { index ->
-                        val item = episodes[index]
+                    items(episodes, key = { "${it.anime.id}-${it.episode}" }) { item ->
                         val airingAtMs = item.airingAtSec * 1000L
                         val aired = airingAtMs < nowMs
                         GroupedAnimeRow(
