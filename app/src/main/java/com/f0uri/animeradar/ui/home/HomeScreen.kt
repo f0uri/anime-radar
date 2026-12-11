@@ -1,5 +1,6 @@
 package com.f0uri.animeradar.ui.home
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -53,6 +55,8 @@ import com.f0uri.animeradar.ui.common.formatLabel
 import com.f0uri.animeradar.ui.common.statusLabel
 import com.f0uri.animeradar.ui.common.timeUntilText
 import com.f0uri.animeradar.ui.theme.naghmaColors
+import androidx.compose.ui.res.stringResource
+import com.f0uri.animeradar.R
 
 @Composable
 fun HomeScreen(
@@ -78,6 +82,7 @@ fun HomeScreen(
     var showFilterSheet by remember { mutableStateOf(false) }
 
     val colors = naghmaColors()
+    val context = LocalContext.current
     val isSearchMode = searchQuery.isNotBlank()
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -88,7 +93,7 @@ fun HomeScreen(
         // Header: title 34sp + gear + theme toggle (reference .top / .tg)
         item {
             ScreenHeader(
-                title = "الأنمي",
+                title = stringResource(R.string.tab_anime),
                 isDarkTheme = isDarkTheme,
                 onThemeToggle = onThemeToggle,
                 onSettingsClick = onSettingsClick
@@ -117,7 +122,7 @@ fun HomeScreen(
             ) {
                 Icon(
                     imageVector = Icons.Filled.Search,
-                    contentDescription = "بحث",
+                    contentDescription = stringResource(R.string.search),
                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                     modifier = Modifier.size(20.dp)
                 )
@@ -134,7 +139,7 @@ fun HomeScreen(
                     decorationBox = { inner ->
                         if (searchQuery.isEmpty()) {
                             Text(
-                                text = "ابحث عن أنمي",
+                                text = stringResource(R.string.search_hint),
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                                 fontSize = 17.sp,
                                 fontFamily = com.f0uri.animeradar.ui.theme.IosFonts
@@ -147,7 +152,7 @@ fun HomeScreen(
                     IosIconButton(onClick = { viewModel.clearSearch() }) {
                         Icon(
                             imageVector = Icons.Filled.Close,
-                            contentDescription = "مسح",
+                            contentDescription = stringResource(R.string.clear),
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             modifier = Modifier.size(20.dp)
                         )
@@ -164,7 +169,7 @@ fun HomeScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Tune,
-                        contentDescription = "تصفية",
+                        contentDescription = stringResource(R.string.filter),
                         tint = if (filter != null) colors.acc
                             else MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(24.dp)
@@ -184,7 +189,7 @@ fun HomeScreen(
                 searchResults.isEmpty() -> {
                     item {
                         Text(
-                            text = "لا توجد نتائج",
+                            text = stringResource(R.string.no_results),
                             color = colors.mute,
                             fontSize = 17.sp,
                             textAlign = TextAlign.Center,
@@ -206,8 +211,8 @@ fun HomeScreen(
                             searchResults.forEach { anime ->
                                 GroupedAnimeRow(
                                     anime = anime,
-                                    subtitle1 = rowSubtitle1(anime),
-                                    subtitle2 = rowSubtitle2(anime),
+                                    subtitle1 = rowSubtitle1(context, anime),
+                                    subtitle2 = rowSubtitle2(context, anime),
                                     followed = followedIds.contains(anime.id),
                                     onToggleFollow = { viewModel.toggleFollow(anime) },
                                     onClick = { onAnimeClick(anime.id) }
@@ -233,13 +238,13 @@ fun HomeScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text(
-                                text = "لا توجد نتائج مطابقة للتصفية",
+                                text = stringResource(R.string.no_filter_results),
                                 color = colors.mute,
                                 fontSize = 17.sp,
                                 textAlign = TextAlign.Center
                             )
                             IosChip(
-                                text = "مسح التصفية",
+                                text = stringResource(R.string.clear_filter),
                                 selected = false,
                                 onClick = { viewModel.clearFilter() }
                             )
@@ -257,13 +262,13 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "نتائج التصفية (${filterResults.size})",
+                                text = stringResource(R.string.filter_results_title, filterResults.size),
                                 color = colors.ink,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 21.sp
                             )
                             IosChip(
-                                text = "مسح التصفية",
+                                text = stringResource(R.string.clear_filter),
                                 selected = false,
                                 onClick = { viewModel.clearFilter() }
                             )
@@ -279,8 +284,8 @@ fun HomeScreen(
                             filterResults.forEach { anime ->
                                 GroupedAnimeRow(
                                     anime = anime,
-                                    subtitle1 = rowSubtitle1(anime),
-                                    subtitle2 = rowSubtitle2(anime),
+                                    subtitle1 = rowSubtitle1(context, anime),
+                                    subtitle2 = rowSubtitle2(context, anime),
                                     followed = followedIds.contains(anime.id),
                                     onToggleFollow = { viewModel.toggleFollow(anime) },
                                     onClick = { onAnimeClick(anime.id) }
@@ -306,7 +311,7 @@ fun HomeScreen(
                     // Section 1: يُعرض الآن (HTML sec + car)
                     item {
                         Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                            SectionTitle("يُعرض الآن")
+                            SectionTitle(stringResource(R.string.section_now))
                         }
                     }
                     item {
@@ -318,7 +323,7 @@ fun HomeScreen(
                     // Section 2: قريبًا
                     item {
                         Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                            SectionTitle("قريبًا")
+                            SectionTitle(stringResource(R.string.section_soon))
                         }
                     }
                     item {
@@ -330,7 +335,7 @@ fun HomeScreen(
                     // Section 3: الأعلى تقييمًا (HTML sec + list)
                     item {
                         Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                            SectionTitle("الأعلى تقييمًا")
+                            SectionTitle(stringResource(R.string.section_top))
                         }
                     }
                     item {
@@ -343,8 +348,8 @@ fun HomeScreen(
                             topScored.forEach { anime ->
                                 GroupedAnimeRow(
                                     anime = anime,
-                                    subtitle1 = rowSubtitle1(anime),
-                                    subtitle2 = rowSubtitle2(anime),
+                                    subtitle1 = rowSubtitle1(context, anime),
+                                    subtitle2 = rowSubtitle2(context, anime),
                                     followed = followedIds.contains(anime.id),
                                     onToggleFollow = { viewModel.toggleFollow(anime) },
                                     onClick = { onAnimeClick(anime.id) }
@@ -355,7 +360,7 @@ fun HomeScreen(
                     // Section 4: الأنميات القديمة (finished, most popular)
                     item {
                         Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                            SectionTitle("الأنميات القديمة")
+                            SectionTitle(stringResource(R.string.section_old))
                         }
                     }
                     item {
@@ -399,20 +404,20 @@ private fun PosterCarousel(
     }
 }
 
-/** Row subtitle 1 (HTML row): "الحلقة N · بعد X" or the status label. */
-private fun rowSubtitle1(anime: AnimeEntity): String {
+/** Row subtitle 1: "الحلقة N · بعد X" / "Episode N · in X", or the status label. */
+private fun rowSubtitle1(context: Context, anime: AnimeEntity): String {
     val ep = anime.nextAiringEpisode
     val at = anime.nextAiringAt
     return if (ep != null && at != null) {
-        "الحلقة $ep ${timeUntilText(at)}"
+        context.getString(R.string.episode_and_time, ep, timeUntilText(context, at))
     } else {
-        statusLabel(anime.status)
+        statusLabel(context, anime.status)
     }
 }
 
 /** Row subtitle 2 (HTML row): format · year + score. */
-private fun rowSubtitle2(anime: AnimeEntity): String {
-    val label = formatLabel(anime)
+private fun rowSubtitle2(context: Context, anime: AnimeEntity): String {
+    val label = formatLabel(context, anime)
     val score = anime.averageScore?.let { " · $it%" } ?: ""
     return label + score
 }
@@ -428,7 +433,7 @@ private fun LoadingBlock() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         CircularProgressIndicator(color = colors.acc, modifier = Modifier.size(32.dp))
-        Text(text = "جارٍ التحميل…", color = colors.mute, fontSize = 17.sp)
+        Text(text = stringResource(R.string.loading_dots), color = colors.mute, fontSize = 17.sp)
     }
 }
 
@@ -443,13 +448,13 @@ private fun ErrorBlock(onRetry: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "تعذر الاتصال بالخادم",
+            text = stringResource(R.string.connection_error),
             color = colors.mute,
             fontSize = 17.sp,
             textAlign = TextAlign.Center
         )
         IosChip(
-            text = "إعادة المحاولة",
+            text = stringResource(R.string.retry),
             selected = false,
             onClick = onRetry
         )

@@ -31,6 +31,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.f0uri.animeradar.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -48,33 +51,33 @@ import com.f0uri.animeradar.ui.theme.IosFonts
 import com.f0uri.animeradar.ui.theme.naghmaColors
 import java.time.LocalDate
 
-/** Arabic label -> AniList genre value. */
+/** String-resource id -> AniList genre value (labels resolve via resources). */
 val FILTER_GENRES = listOf(
-    "أكشن" to "Action",
-    "مغامرات" to "Adventure",
-    "كوميديا" to "Comedy",
-    "دراما" to "Drama",
-    "خيال" to "Fantasy",
-    "رعب" to "Horror",
-    "غموض" to "Mystery",
-    "رومانسي" to "Romance",
-    "خيال علمي" to "Sci-Fi",
-    "شريحة من الحياة" to "Slice of Life",
-    "رياضة" to "Sports",
-    "إثارة" to "Thriller",
-    "خارق للطبيعة" to "Supernatural",
-    "نفسي" to "Psychological",
-    "تاريخي" to "Historical",
-    "موسيقى" to "Music",
-    "ميكا" to "Mecha",
-    "مدرسي" to "School"
+    R.string.genre_action to "Action",
+    R.string.genre_adventure to "Adventure",
+    R.string.genre_comedy to "Comedy",
+    R.string.genre_drama to "Drama",
+    R.string.genre_fantasy to "Fantasy",
+    R.string.genre_horror to "Horror",
+    R.string.genre_mystery to "Mystery",
+    R.string.genre_romance to "Romance",
+    R.string.genre_scifi to "Sci-Fi",
+    R.string.genre_slice_of_life to "Slice of Life",
+    R.string.genre_sports to "Sports",
+    R.string.genre_thriller to "Thriller",
+    R.string.genre_supernatural to "Supernatural",
+    R.string.genre_psychological to "Psychological",
+    R.string.genre_historical to "Historical",
+    R.string.genre_music to "Music",
+    R.string.genre_mecha to "Mecha",
+    R.string.genre_school to "School"
 )
 
 val FILTER_SEASONS = listOf(
-    "شتاء" to "WINTER",
-    "ربيع" to "SPRING",
-    "صيف" to "SUMMER",
-    "خريف" to "FALL"
+    R.string.season_winter to "WINTER",
+    R.string.season_spring to "SPRING",
+    R.string.season_summer to "SUMMER",
+    R.string.season_fall to "FALL"
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -87,6 +90,10 @@ fun FilterSheet(
     onClear: () -> Unit
 ) {
     val colors = naghmaColors()
+    // Labels resolve here (composable scope); the chip loops below are not one.
+    val context = LocalContext.current
+    val genreLabels = FILTER_GENRES.map { (resId, value) -> context.getString(resId) to value }
+    val seasonLabels = FILTER_SEASONS.map { (resId, value) -> context.getString(resId) to value }
     var selectedGenres by remember { mutableStateOf(initialFilter?.genres ?: emptySet()) }
     var selectedSeason by remember { mutableStateOf(initialFilter?.season) }
     var yearText by remember { mutableStateOf(initialFilter?.seasonYear?.toString() ?: "") }
@@ -120,7 +127,7 @@ fun FilterSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "تصفية متقدمة",
+                    text = stringResource(R.string.filter_title),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = IosFonts,
@@ -136,7 +143,7 @@ fun FilterSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Close,
-                            contentDescription = "إغلاق",
+                            contentDescription = stringResource(R.string.close),
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(20.dp)
                         )
@@ -144,12 +151,12 @@ fun FilterSheet(
                 }
             }
 
-            FilterLabel("النوع")
+            FilterLabel(stringResource(R.string.filter_genre))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FILTER_GENRES.forEach { (label, value) ->
+                genreLabels.forEach { (label, value) ->
                     IosChip(
                         text = label,
                         selected = selectedGenres.contains(value),
@@ -164,17 +171,17 @@ fun FilterSheet(
                 }
             }
 
-            FilterLabel("الموسم")
+            FilterLabel(stringResource(R.string.filter_season))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 IosChip(
-                    text = "الكل",
+                    text = stringResource(R.string.filter_all),
                     selected = selectedSeason == null,
                     onClick = { selectedSeason = null }
                 )
-                FILTER_SEASONS.forEach { (label, value) ->
+                seasonLabels.forEach { (label, value) ->
                     IosChip(
                         text = label,
                         selected = selectedSeason == value,
@@ -183,25 +190,25 @@ fun FilterSheet(
                 }
             }
 
-            FilterLabel("السنة")
+            FilterLabel(stringResource(R.string.filter_year))
             PillField(
                 value = yearText,
                 onValueChange = { input ->
                     if (input.length <= 4 && input.all { it.isDigit() }) yearText = input
                 },
-                placeholder = "مثال: ${LocalDate.now().year}",
+                placeholder = stringResource(R.string.example_year, LocalDate.now().year),
                 keyboardType = KeyboardType.Number
             )
 
-            FilterLabel("الاستوديو")
+            FilterLabel(stringResource(R.string.filter_studio))
             PillField(
                 value = studioText,
                 onValueChange = { studioText = it },
-                placeholder = "مثال: MAPPA",
+                placeholder = stringResource(R.string.example_studio),
                 keyboardType = KeyboardType.Text
             )
             Text(
-                text = "عند كتابة استوديو، تُعرض أنمياته فقط",
+                text = stringResource(R.string.studio_note),
                 color = colors.mute,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(start = 4.dp, top = 6.dp)
@@ -209,7 +216,7 @@ fun FilterSheet(
 
             // Apply: the reference red pill CTA (58dp)
             IosCtaButton(
-                text = "عرض النتائج",
+                text = stringResource(R.string.show_results),
                 enabled = true,
                 onClick = {
                     onApply(
@@ -243,7 +250,7 @@ fun FilterSheet(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "ماذا أشاهد؟",
+                    text = stringResource(R.string.surprise_me),
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 18.sp,
@@ -263,7 +270,7 @@ fun FilterSheet(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "مسح التصفية",
+                    text = stringResource(R.string.clear_filter),
                     color = colors.mute,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
