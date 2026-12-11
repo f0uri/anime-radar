@@ -3,6 +3,7 @@ package com.f0uri.animeradar.notification
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.f0uri.animeradar.R
 import com.f0uri.animeradar.data.db.AnimeDatabase
 import com.f0uri.animeradar.data.db.NotificationEntity
 import com.f0uri.animeradar.data.db.NotificationType
@@ -36,7 +37,7 @@ class EpisodeAlarmReceiver : BroadcastReceiver() {
                         animeId = animeId,
                         episodeNumber = episode,
                         title = title,
-                        message = "الحلقة $episode من $title متاحة الآن",
+                        message = appContext.getString(R.string.episode_aired_msg, episode, title),
                         type = NotificationType.EPISODE_RELEASED
                     )
                 )

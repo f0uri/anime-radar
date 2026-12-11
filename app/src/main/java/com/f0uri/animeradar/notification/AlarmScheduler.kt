@@ -5,17 +5,21 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.f0uri.animeradar.R
 import com.f0uri.animeradar.data.db.AnimeDatabase
 import com.f0uri.animeradar.data.db.AnimeEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
-/** Arabic label for the notification timing offset (minutes before airing). */
+/** Label for the notification timing offset (minutes before airing). */
+@Composable
 fun notificationOffsetLabel(minutes: Int): String = when (minutes) {
-    10 -> "قبل 10 دقائق"
-    30 -> "قبل 30 دقيقة"
-    else -> "عند البث"
+    10 -> stringResource(R.string.offset_10)
+    30 -> stringResource(R.string.offset_30)
+    else -> stringResource(R.string.offset_at_airing)
 }
 
 /**

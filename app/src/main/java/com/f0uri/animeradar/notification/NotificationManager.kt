@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import com.f0uri.animeradar.ui.MainActivity
+import com.f0uri.animeradar.R
 import com.f0uri.animeradar.data.db.NotificationEntity
 
 class NotificationManager(private val context: Context) {
@@ -22,10 +23,10 @@ class NotificationManager(private val context: Context) {
         // Episode released channel
         val episodeChannel = NotificationChannel(
             CHANNEL_EPISODE_RELEASED,
-            "حلقات جديدة",
+            context.getString(R.string.channel_episodes),
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "إشعارات عند صدور حلقات جديدة"
+            description = context.getString(R.string.channel_episodes_desc)
             enableVibration(true)
             setShowBadge(true)
         }
@@ -33,10 +34,10 @@ class NotificationManager(private val context: Context) {
         // Episode expected channel
         val expectedChannel = NotificationChannel(
             CHANNEL_EPISODE_EXPECTED,
-            "حلقات متوقعة",
+            context.getString(R.string.channel_expected),
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "إشعارات عن الحلقات المتوقعة قريباً"
+            description = context.getString(R.string.channel_expected_desc)
             enableVibration(false)
             setShowBadge(true)
         }
@@ -44,20 +45,20 @@ class NotificationManager(private val context: Context) {
         // Update channel
         val updateChannel = NotificationChannel(
             CHANNEL_APP_UPDATE,
-            "تحديثات التطبيق",
+            context.getString(R.string.channel_update),
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "إشعارات بتحديثات التطبيق"
+            description = context.getString(R.string.channel_update_desc)
             setShowBadge(true)
         }
 
         // Daily morning summary channel
         val summaryChannel = NotificationChannel(
             CHANNEL_DAILY_SUMMARY,
-            "الملخص اليومي",
+            context.getString(R.string.channel_summary),
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "ملخص صباحي بحلقات اليوم"
+            description = context.getString(R.string.channel_summary_desc)
             setShowBadge(true)
         }
         
@@ -72,9 +73,9 @@ class NotificationManager(private val context: Context) {
         }
         
         val title = when (notification.type) {
-            NotificationType.EPISODE_RELEASED -> "حلقة جديدة صدرت!"
-            NotificationType.EPISODE_EXPECTED -> "حلقة متوقعة قريباً"
-            NotificationType.EPISODE_CONFIRMED -> "حلقة مؤكدة"
+            NotificationType.EPISODE_RELEASED -> context.getString(R.string.notif_title_released)
+            NotificationType.EPISODE_EXPECTED -> context.getString(R.string.notif_title_expected)
+            NotificationType.EPISODE_CONFIRMED -> context.getString(R.string.notif_title_confirmed)
         }
         
         val intent = Intent(context, MainActivity::class.java).apply {
@@ -125,9 +126,9 @@ class NotificationManager(private val context: Context) {
         
         val builder = NotificationCompat.Builder(context, CHANNEL_APP_UPDATE)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle("يتوفر تحديث جديد: $version")
-            .setContentText(notes ?: "اضغط للتثبيت")
-            .setStyle(NotificationCompat.BigTextStyle().bigText(notes ?: "اضغط لتثبيت التحديث الجديد"))
+            .setContentTitle(context.getString(R.string.update_notif_text, version))
+            .setContentText(notes ?: context.getString(R.string.install_tap_hint))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(notes ?: context.getString(R.string.update_notif_bigtext)))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
@@ -152,10 +153,10 @@ class NotificationManager(private val context: Context) {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val message = "الحلقة $episode من $title متاحة الآن"
+        val message = context.getString(R.string.episode_aired_msg, episode, title)
         val builder = NotificationCompat.Builder(context, CHANNEL_EPISODE_RELEASED)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("الحلقة $episode متاحة الآن")
+            .setContentTitle(context.getString(R.string.notif_new_episodes_sub, episode))
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -180,7 +181,7 @@ class NotificationManager(private val context: Context) {
         val body = lines.joinToString("\n")
         val builder = NotificationCompat.Builder(context, CHANNEL_DAILY_SUMMARY)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("حلقات اليوم (${lines.size})")
+            .setContentTitle(context.getString(R.string.morning_summary_title, lines.size))
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
