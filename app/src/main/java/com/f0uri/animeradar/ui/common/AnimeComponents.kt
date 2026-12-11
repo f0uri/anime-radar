@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -182,14 +184,16 @@ fun nextEpisodeBadge(anime: AnimeEntity): String {
 
 /**
  * Screen header (reference MainScreen .top): 34sp SemiBold title + the
- * 44dp circular settings gear next to the 44dp theme toggle.
+ * 44dp circular settings gear next to the 44dp theme toggle. Pass
+ * onBackClick to show the 44dp back arrow first (Browse screen).
  */
 @Composable
 fun ScreenHeader(
     title: String,
     isDarkTheme: Boolean,
     onThemeToggle: () -> Unit,
-    onSettingsClick: () -> Unit
+    onSettingsClick: () -> Unit,
+    onBackClick: (() -> Unit)? = null
 ) {
     Row(
         modifier = Modifier
@@ -198,6 +202,26 @@ fun ScreenHeader(
             .padding(bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (onBackClick != null) {
+            // Back button: same 44dp circle as the details sheet.
+            IosIconButton(onClick = onBackClick) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.back),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+        }
         Text(
             text = title,
             style = MaterialTheme.typography.displayLarge,
@@ -277,21 +301,26 @@ fun FollowBellButton(
  * (14sp medium, max 2 lines).
  */
 @Composable
+/**
+ * Home poster card: 136dp fixed width in carousels. Pass fillWidth = true
+ * to stretch it to the grid cell instead (Browse 3-column grid).
+ */
 fun PosterCard(
     anime: AnimeEntity,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fillWidth: Boolean = false
 ) {
     val colors = naghmaColors()
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val widthModifier = if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(136.dp)
     Column(
         modifier = modifier
-            .width(136.dp)
+            .then(widthModifier)
             .glassyPress(RoundedCornerShape(14.dp), interaction) { onClick() }
     ) {
         Box(
-            modifier = Modifier
-                .width(136.dp)
+            modifier = widthModifier
                 .clip(RoundedCornerShape(14.dp))
                 .background(hueGradient(displayTitle(anime)))
         ) {
