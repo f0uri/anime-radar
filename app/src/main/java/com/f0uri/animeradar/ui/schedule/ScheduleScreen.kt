@@ -154,15 +154,6 @@ fun ScheduleScreen(
                         fontSize = 17.sp,
                         textAlign = TextAlign.Center
                     )
-                    Text(
-                        text = error ?: "",
-                        color = colors.mute,
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
                     Box(modifier = Modifier.padding(top = 12.dp)) {
                         IosChip(
                             text = "إعادة المحاولة",
