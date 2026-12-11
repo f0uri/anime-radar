@@ -134,6 +134,7 @@
     <string name="test_notification_subtitle">Episode 1 is now available</string>
     <string name="trailer">Trailer</string>
     <string name="play_trailer">Play trailer</string>
+    <string name="trailer_error">Could not play the trailer. Check your connection and try again.</string>
     <string name="info_format">Format</string>
     <string name="info_episodes">Episodes</string>
     <string name="info_duration">Episode duration</string>

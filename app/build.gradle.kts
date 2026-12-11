@@ -138,6 +138,13 @@ dependencies {
     // Navigation
     implementation(libs.navigation.compose)
 
+    // Media3 (ExoPlayer): native trailer playback — WebView's video
+    // pipeline renders black frames (audio only) on MediaTek devices
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.exoplayer.dash)
+    implementation(libs.media3.ui)
+
     // Desugar
     coreLibraryDesugaring(libs.core.library.desugaring)
 }

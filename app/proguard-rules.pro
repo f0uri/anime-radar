@@ -31,5 +31,8 @@
 # ML Kit on-device translation API surface (Translator, options, model manager)
 -keep class com.google.mlkit.nl.translate.** { *; }
 
+# Media3 PlayerView is instantiated from res/layout/view_trailer_player.xml
+-keep class androidx.media3.ui.PlayerView { *; }
+
 # Prevent removal of classes used via reflection for JSON parsing
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
