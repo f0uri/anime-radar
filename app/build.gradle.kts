@@ -14,8 +14,8 @@ android {
         applicationId = "com.f0uri.animeradar"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 15
-        versionName = "1.0.14"
+        versionCode = 16
+        versionName = "1.0.15"
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -137,6 +137,13 @@ dependencies {
 
     // Navigation
     implementation(libs.navigation.compose)
+
+    // Media3 (ExoPlayer): native trailer playback — WebView's video
+    // pipeline renders black frames (audio only) on MediaTek devices
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.exoplayer.dash)
+    implementation(libs.media3.ui)
 
     // Desugar
     coreLibraryDesugaring(libs.core.library.desugaring)

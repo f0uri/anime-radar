@@ -134,6 +134,7 @@
     <string name="test_notification_subtitle">الحلقة 1 متاحة الآن</string>
     <string name="trailer">التريلر</string>
     <string name="play_trailer">تشغيل التريلر</string>
+    <string name="trailer_error">تعذر تشغيل التريلر. تحقق من الاتصال وأعد المحاولة.</string>
     <string name="info_format">النوع</string>
     <string name="info_episodes">عدد الحلقات</string>
     <string name="info_duration">مدة الحلقة</string>
