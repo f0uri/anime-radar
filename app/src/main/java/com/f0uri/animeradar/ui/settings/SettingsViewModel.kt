@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.f0uri.animeradar.BuildConfig
+import com.f0uri.animeradar.R
+import com.f0uri.animeradar.util.LocaleHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -66,7 +68,8 @@ class SettingsViewModel(private val context: Context) : ViewModel() {
         data class UpdateAvailable(val version: String, val notes: String?, val downloadUrl: String) : UpdateState()
         object Downloading : UpdateState()
         object Installing : UpdateState()
-        data class Error(val message: String) : UpdateState()
+        /** Resource id of the (generic) error message; the screen renders it. */
+        data class Error(val messageRes: Int) : UpdateState()
     }
 
     fun setNotificationsEnabled(enabled: Boolean) {
@@ -92,8 +95,9 @@ class SettingsViewModel(private val context: Context) : ViewModel() {
     fun setLanguage(language: String) {
         _language.value = language
         prefs.edit().putString("language", language).apply()
-        // Note: Language change would typically require app restart or locale setting
-        // For now, just store the preference
+        // Apply immediately: refresh the app-wide locale; MainActivity
+        // watches `language` and recreates so the UI switches at once.
+        LocaleHelper.refreshResources(context.applicationContext)
     }
 
     fun setReminderTime(hour: Int, minute: Int) {
@@ -135,7 +139,7 @@ class SettingsViewModel(private val context: Context) : ViewModel() {
 
     fun getReminderTimeString(): String {
         val time = LocalTime.of(_reminderHour.value, _reminderMinute.value)
-        val formatter = java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale("ar"))
+        val formatter = java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.getDefault())
         return time.format(formatter)
     }
 
@@ -161,14 +165,14 @@ class SettingsViewModel(private val context: Context) : ViewModel() {
                 }
                 val current = BuildConfig.VERSION_NAME
                 if (tag.isEmpty()) {
-                    _updateState.value = UpdateState.Error("تعذر قراءة إصدار التحديث")
+                    _updateState.value = UpdateState.Error(R.string.update_error_read_version)
                 } else if (isNewerVersion(tag, current)) {
                     _updateState.value = UpdateState.UpdateAvailable(tag, notes, downloadUrl)
                 } else {
                     _updateState.value = UpdateState.NoUpdate
                 }
             } catch (e: Exception) {
-                _updateState.value = UpdateState.Error("تعذر التحقق من التحديثات. تأكد من الاتصال وحاول مرة أخرى.")
+                _updateState.value = UpdateState.Error(R.string.update_error_check)
                 kotlinx.coroutines.delay(3000)
                 _updateState.value = UpdateState.Idle
             }
@@ -203,7 +207,7 @@ class SettingsViewModel(private val context: Context) : ViewModel() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
                     val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     context.startActivity(intent)
-                    _updateState.value = UpdateState.Error("امنح إذن التثبيت ثم أعد الضغط على تثبيت")
+                    _updateState.value = UpdateState.Error(R.string.update_error_permission)
                 } else {
                     val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", apkFile)
                     val intent = Intent(Intent.ACTION_VIEW).apply {
@@ -214,7 +218,7 @@ class SettingsViewModel(private val context: Context) : ViewModel() {
                     _updateState.value = UpdateState.Idle
                 }
             } catch (e: Exception) {
-                _updateState.value = UpdateState.Error("فشل تثبيت التحديث. حاول مرة أخرى.")
+                _updateState.value = UpdateState.Error(R.string.update_error_install)
             }
             kotlinx.coroutines.delay(3000)
             if (_updateState.value is UpdateState.Downloading || _updateState.value is UpdateState.Installing || _updateState.value is UpdateState.Error) {

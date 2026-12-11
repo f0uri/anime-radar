@@ -36,6 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.f0uri.animeradar.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -102,7 +104,7 @@ fun SettingsScreen(
     ) {
         // Title - 34sp SemiBold (reference SettingsScreen)
         Text(
-            text = "الإعدادات",
+            text = stringResource(R.string.settings),
             style = MaterialTheme.typography.displayLarge,
             color = MaterialTheme.colorScheme.onSurface
         )
@@ -129,7 +131,7 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "يتوفر تحديث ${update.version}",
+                        text = stringResource(R.string.update_available_banner, update.version),
                         color = Color.White,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -144,14 +146,14 @@ fun SettingsScreen(
                             maxLines = 2
                         )
                     } ?: Text(
-                        text = "اضغط تثبيت باش يتبت من داخل التطبيق.",
+                        text = stringResource(R.string.install_tap_hint),
                         color = Color.White.copy(alpha = 0.92f),
                         fontSize = 13.sp,
                         fontFamily = IosFonts
                     )
                 }
                 IosChip(
-                    text = "تثبيت",
+                    text = stringResource(R.string.install),
                     selected = false,
                     onClick = { viewModel.installUpdate(update.downloadUrl) }
                 )
@@ -160,7 +162,7 @@ fun SettingsScreen(
         }
 
         // ===== Update group =====
-        IosSectionHeader("تحديث التطبيق")
+        IosSectionHeader(stringResource(R.string.update_section))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -168,12 +170,12 @@ fun SettingsScreen(
                 .background(MaterialTheme.colorScheme.surface)
         ) {
             IosRow(
-                label = "تحديث التطبيق",
+                label = stringResource(R.string.update_section),
                 subLabel = getUpdateStatusText(updateState, currentVersion),
                 trailing = {
                     IosChip(
                         text = if (updateState is SettingsViewModel.UpdateState.Checking)
-                            "جارٍ التحقق…" else "تحقق من التحديث",
+                            stringResource(R.string.checking) else stringResource(R.string.check_updates),
                         selected = false,
                         onClick = { viewModel.checkForUpdates() }
                     )
@@ -185,7 +187,7 @@ fun SettingsScreen(
         }
 
         // ===== Notifications group =====
-        IosSectionHeader("الإشعارات")
+        IosSectionHeader(stringResource(R.string.notifications))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -193,8 +195,8 @@ fun SettingsScreen(
                 .background(MaterialTheme.colorScheme.surface)
         ) {
             IosRow(
-                label = "تفعيل الإشعارات",
-                subLabel = "إشعار عند صدور حلقة جديدة",
+                label = stringResource(R.string.notifications_enabled),
+                subLabel = stringResource(R.string.enable_notif_sub),
                 trailing = {
                     IosSwitch(
                         checked = notificationsEnabled,
@@ -203,7 +205,7 @@ fun SettingsScreen(
                 }
             )
             IosRow(
-                label = "وقت التنبيه",
+                label = stringResource(R.string.notif_offset),
                 subLabel = com.f0uri.animeradar.notification.notificationOffsetLabel(
                     notificationOffsetMinutes
                 ),
@@ -211,8 +213,8 @@ fun SettingsScreen(
                 onClick = { showOffsetDialog = true }
             )
             IosRow(
-                label = "الملخص الصباحي",
-                subLabel = "ملخص بحلقات اليوم كل صباح 08:00",
+                label = stringResource(R.string.morning_summary),
+                subLabel = stringResource(R.string.morning_summary_sub),
                 showDivider = true,
                 trailing = {
                     IosSwitch(
@@ -222,15 +224,15 @@ fun SettingsScreen(
                 }
             )
             IosRow(
-                label = "وقت التذكير",
-                subLabel = "وقت إرسال الإشعارات اليومية",
+                label = stringResource(R.string.reminder_time),
+                subLabel = stringResource(R.string.reminder_time_sub),
                 value = viewModel.getReminderTimeString(),
                 showDivider = true,
                 onClick = { showReminderDialog = true }
             )
             IosRow(
-                label = "تحديث تلقائي",
-                subLabel = "تحديث الحلقات تلقائياً في الخلفية",
+                label = stringResource(R.string.auto_update),
+                subLabel = stringResource(R.string.auto_update_sub),
                 showDivider = true,
                 trailing = {
                     IosSwitch(
@@ -240,8 +242,8 @@ fun SettingsScreen(
                 }
             )
             IosRow(
-                label = "صوت النقر",
-                subLabel = "صوت عند الضغط على الأزرار",
+                label = stringResource(R.string.tap_sound),
+                subLabel = stringResource(R.string.tap_sound_sub),
                 showDivider = true,
                 trailing = {
                     IosSwitch(
@@ -253,7 +255,7 @@ fun SettingsScreen(
         }
 
         // ===== Appearance group =====
-        IosSectionHeader("المظهر")
+        IosSectionHeader(stringResource(R.string.appearance_section))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -261,8 +263,8 @@ fun SettingsScreen(
                 .background(MaterialTheme.colorScheme.surface)
         ) {
             IosRow(
-                label = "الوضع الداكن",
-                subLabel = "تبديل مظهر التطبيق",
+                label = stringResource(R.string.dark_mode),
+                subLabel = stringResource(R.string.dark_mode_sub),
                 trailing = {
                     IosSwitch(
                         checked = darkMode,
@@ -274,7 +276,7 @@ fun SettingsScreen(
                 }
             )
             IosRow(
-                label = "اللغة",
+                label = stringResource(R.string.language),
                 value = getLanguageLabel(language),
                 showDivider = true,
                 onClick = { showLanguageDialog = true }
@@ -282,7 +284,7 @@ fun SettingsScreen(
         }
 
         // ===== Timezone group =====
-        IosSectionHeader("المنطقة الزمنية")
+        IosSectionHeader(stringResource(R.string.timezone))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -290,12 +292,12 @@ fun SettingsScreen(
                 .background(MaterialTheme.colorScheme.surface)
         ) {
             IosRow(
-                label = "المنطقة الزمنية",
-                value = if (timezone == "Asia/Tokyo") "اليابان" else "المغرب",
+                label = stringResource(R.string.timezone),
+                value = if (timezone == "Asia/Tokyo") stringResource(R.string.timezone_japan) else stringResource(R.string.timezone_morocco),
                 onClick = { showTimezoneDialog = true }
             )
             Text(
-                text = "تُستخدم لحساب أوقات الحلقات وعرض الجدول الأسبوعي",
+                text = stringResource(R.string.timezone_note),
                 fontSize = 12.sp,
                 color = colors.mute,
                 fontFamily = IosFonts,
@@ -307,7 +309,7 @@ fun SettingsScreen(
 
         // Version line under Settings
         Text(
-            text = "الإصدار $currentVersion",
+            text = stringResource(R.string.version_line, currentVersion),
             fontSize = 12.sp,
             color = colors.mute,
             fontFamily = IosFonts,
@@ -323,7 +325,7 @@ fun SettingsScreen(
             containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
-                    text = "اختر المنطقة الزمنية",
+                    text = stringResource(R.string.timezone_dialog_title),
                     fontFamily = IosFonts,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -331,8 +333,8 @@ fun SettingsScreen(
             text = {
                 Column {
                     OptionRow(
-                        title = "اليابان (آسيا/طوكيو)",
-                        subtitle = "توقيت بث الحلقات الأصلي",
+                        title = stringResource(R.string.japan_timezone),
+                        subtitle = stringResource(R.string.timezone_japan_sub),
                         selected = timezone == "Asia/Tokyo",
                         onClick = {
                             viewModel.setTimezone("Asia/Tokyo")
@@ -340,8 +342,8 @@ fun SettingsScreen(
                         }
                     )
                     OptionRow(
-                        title = "المغرب (أفريقيا/الدار البيضاء)",
-                        subtitle = "التوقيت المحلي المغربي",
+                        title = stringResource(R.string.morocco_timezone),
+                        subtitle = stringResource(R.string.timezone_morocco_sub),
                         selected = timezone == "Africa/Casablanca",
                         onClick = {
                             viewModel.setTimezone("Africa/Casablanca")
@@ -352,7 +354,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showTimezoneDialog = false }) {
-                    Text("إلغاء", color = IosColors.Accent, fontFamily = IosFonts)
+                    Text(stringResource(R.string.cancel), color = IosColors.Accent, fontFamily = IosFonts)
                 }
             }
         )
@@ -365,7 +367,7 @@ fun SettingsScreen(
             containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
-                    text = "اختر اللغة",
+                    text = stringResource(R.string.language_dialog_title),
                     fontFamily = IosFonts,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -373,8 +375,8 @@ fun SettingsScreen(
             text = {
                 Column {
                     OptionRow(
-                        title = "العربية (الفصحى)",
-                        subtitle = "واجهة التطبيق بالعربية الفصحى",
+                        title = stringResource(R.string.language_ar),
+                        subtitle = stringResource(R.string.language_ar_sub),
                         selected = language == "ar",
                         onClick = {
                             viewModel.setLanguage("ar")
@@ -382,8 +384,8 @@ fun SettingsScreen(
                         }
                     )
                     OptionRow(
-                        title = "English",
-                        subtitle = "App interface in English",
+                        title = stringResource(R.string.language_en),
+                        subtitle = stringResource(R.string.language_en_sub),
                         selected = language == "en",
                         onClick = {
                             viewModel.setLanguage("en")
@@ -394,7 +396,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showLanguageDialog = false }) {
-                    Text("إلغاء", color = IosColors.Accent, fontFamily = IosFonts)
+                    Text(stringResource(R.string.cancel), color = IosColors.Accent, fontFamily = IosFonts)
                 }
             }
         )
@@ -420,7 +422,7 @@ fun SettingsScreen(
             containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
-                    text = "وقت التنبيه",
+                    text = stringResource(R.string.notif_offset),
                     fontFamily = IosFonts,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -428,8 +430,8 @@ fun SettingsScreen(
             text = {
                 Column {
                     OptionRow(
-                        title = "عند البث",
-                        subtitle = "يصلك الإشعار فور عرض الحلقة",
+                        title = stringResource(R.string.offset_at_airing),
+                        subtitle = stringResource(R.string.offset_at_airing_sub),
                         selected = notificationOffsetMinutes == 0,
                         onClick = {
                             viewModel.setNotificationOffsetMinutes(0)
@@ -437,8 +439,8 @@ fun SettingsScreen(
                         }
                     )
                     OptionRow(
-                        title = "قبل 10 دقائق",
-                        subtitle = "تنبيه قبل عرض الحلقة بعشر دقائق",
+                        title = stringResource(R.string.offset_10),
+                        subtitle = stringResource(R.string.offset_10_sub),
                         selected = notificationOffsetMinutes == 10,
                         onClick = {
                             viewModel.setNotificationOffsetMinutes(10)
@@ -446,8 +448,8 @@ fun SettingsScreen(
                         }
                     )
                     OptionRow(
-                        title = "قبل 30 دقيقة",
-                        subtitle = "تنبيه قبل عرض الحلقة بنصف ساعة",
+                        title = stringResource(R.string.offset_30),
+                        subtitle = stringResource(R.string.offset_30_sub),
                         selected = notificationOffsetMinutes == 30,
                         onClick = {
                             viewModel.setNotificationOffsetMinutes(30)
@@ -458,7 +460,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showOffsetDialog = false }) {
-                    Text("إلغاء", color = IosColors.Accent, fontFamily = IosFonts)
+                    Text(stringResource(R.string.cancel), color = IosColors.Accent, fontFamily = IosFonts)
                 }
             }
         )
@@ -485,7 +487,7 @@ private fun UpdateStatusBlock(state: SettingsViewModel.UpdateState) {
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "أنت على أحدث إصدار",
+                    text = stringResource(R.string.up_to_date),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
                     fontFamily = IosFonts,
@@ -495,7 +497,7 @@ private fun UpdateStatusBlock(state: SettingsViewModel.UpdateState) {
         }
         is SettingsViewModel.UpdateState.Error -> {
             Text(
-                text = state.message,
+                text = stringResource(state.messageRes),
                 fontSize = 14.sp,
                 fontFamily = IosFonts,
                 color = colors.acc,
@@ -518,7 +520,7 @@ private fun UpdateStatusBlock(state: SettingsViewModel.UpdateState) {
                     strokeWidth = 2.dp
                 )
                 Text(
-                    text = "جاري تحميل التحديث...",
+                    text = stringResource(R.string.downloading_update),
                     fontSize = 15.sp,
                     fontFamily = IosFonts,
                     color = MaterialTheme.colorScheme.onSurface
@@ -539,7 +541,7 @@ private fun UpdateStatusBlock(state: SettingsViewModel.UpdateState) {
                     strokeWidth = 2.dp
                 )
                 Text(
-                    text = "جاري تثبيت التحديث...",
+                    text = stringResource(R.string.installing_update),
                     fontSize = 15.sp,
                     fontFamily = IosFonts,
                     color = MaterialTheme.colorScheme.onSurface
@@ -550,25 +552,27 @@ private fun UpdateStatusBlock(state: SettingsViewModel.UpdateState) {
     }
 }
 
+@Composable
 private fun getUpdateStatusText(
     state: SettingsViewModel.UpdateState,
     currentVersion: String
 ): String {
     return when (state) {
-        is SettingsViewModel.UpdateState.Idle -> "الإصدار الحالي $currentVersion"
-        is SettingsViewModel.UpdateState.Checking -> "جارٍ التحقق من وجود تحديث..."
-        is SettingsViewModel.UpdateState.NoUpdate -> "أنت على آخر إصدار · $currentVersion"
-        is SettingsViewModel.UpdateState.UpdateAvailable -> "يتوفر تحديث ${state.version}"
-        is SettingsViewModel.UpdateState.Downloading -> "جاري تحميل التحديث..."
-        is SettingsViewModel.UpdateState.Installing -> "جاري تثبيت التحديث..."
-        is SettingsViewModel.UpdateState.Error -> "تعذر التحقق. تأكد من الاتصال وحاول مرة أخرى."
+        is SettingsViewModel.UpdateState.Idle -> stringResource(R.string.update_status_current, currentVersion)
+        is SettingsViewModel.UpdateState.Checking -> stringResource(R.string.update_status_checking)
+        is SettingsViewModel.UpdateState.NoUpdate -> stringResource(R.string.update_status_noupdate, currentVersion)
+        is SettingsViewModel.UpdateState.UpdateAvailable -> stringResource(R.string.update_available_banner, state.version)
+        is SettingsViewModel.UpdateState.Downloading -> stringResource(R.string.downloading_update)
+        is SettingsViewModel.UpdateState.Installing -> stringResource(R.string.installing_update)
+        is SettingsViewModel.UpdateState.Error -> stringResource(R.string.update_status_error)
     }
 }
 
+@Composable
 private fun getLanguageLabel(language: String): String {
     return when (language) {
-        "ar" -> "العربية (الفصحى)"
-        "en" -> "English"
+        "ar" -> stringResource(R.string.language_ar)
+        "en" -> stringResource(R.string.language_en)
         else -> language
     }
 }
@@ -610,7 +614,7 @@ private fun OptionRow(
         if (selected) {
             Icon(
                 imageVector = Icons.Filled.Check,
-                contentDescription = "محدد",
+                contentDescription = stringResource(R.string.selected_cd),
                 tint = IosColors.Accent,
                 modifier = Modifier.size(20.dp)
             )
@@ -634,7 +638,7 @@ private fun ReminderTimeDialog(
         containerColor = MaterialTheme.colorScheme.surface,
         title = {
             Text(
-                text = "وقت التذكير",
+                text = stringResource(R.string.reminder_time),
                 fontFamily = IosFonts,
                 fontWeight = FontWeight.SemiBold
             )
@@ -645,7 +649,7 @@ private fun ReminderTimeDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = "اختر وقت إرسال الإشعارات اليومية",
+                    text = stringResource(R.string.reminder_dialog_sub),
                     fontSize = 15.sp,
                     fontFamily = IosFonts,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
@@ -654,7 +658,7 @@ private fun ReminderTimeDialog(
 
                 // Live preview of the chosen time
                 val time = LocalTime.of(selectedHour, selectedMinute)
-                val formatter = DateTimeFormatter.ofPattern("h:mm a", Locale("ar"))
+                val formatter = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
                 Text(
                     text = time.format(formatter),
                     style = MaterialTheme.typography.displayMedium,
@@ -666,7 +670,7 @@ private fun ReminderTimeDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TimeStepper(
-                        label = "الساعة",
+                        label = stringResource(R.string.hour),
                         value = selectedHour,
                         format = { it.toString() },
                         onChange = { selectedHour = it.coerceIn(0, 23) }
@@ -679,7 +683,7 @@ private fun ReminderTimeDialog(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     TimeStepper(
-                        label = "الدقيقة",
+                        label = stringResource(R.string.minute),
                         value = selectedMinute,
                         format = { String.format("%02d", it) },
                         onChange = { selectedMinute = it.coerceIn(0, 59) }
@@ -690,7 +694,7 @@ private fun ReminderTimeDialog(
         confirmButton = {
             TextButton(onClick = { onConfirm(selectedHour, selectedMinute) }) {
                 Text(
-                    text = "حفظ",
+                    text = stringResource(R.string.save),
                     color = IosColors.Accent,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = IosFonts
@@ -699,7 +703,7 @@ private fun ReminderTimeDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("إلغاء", fontFamily = IosFonts)
+                Text(stringResource(R.string.cancel), fontFamily = IosFonts)
             }
         }
     )
@@ -726,7 +730,7 @@ private fun TimeStepper(
         Row(verticalAlignment = Alignment.CenterVertically) {
             ArrowButton(
                 icon = Icons.Filled.KeyboardArrowUp,
-                contentDescription = "زيادة $label",
+                contentDescription = stringResource(R.string.increase_label, label),
                 onClick = { onChange(value + 1) }
             )
             Text(
@@ -739,7 +743,7 @@ private fun TimeStepper(
             )
             ArrowButton(
                 icon = Icons.Filled.KeyboardArrowDown,
-                contentDescription = "إنقاص $label",
+                contentDescription = stringResource(R.string.decrease_label, label),
                 onClick = { onChange(value - 1) }
             )
         }
