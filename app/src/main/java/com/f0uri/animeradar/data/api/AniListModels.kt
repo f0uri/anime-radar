@@ -5,8 +5,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class AniListResponse<T>(
-    val data: T?,
-    val errors: List<AniListError>?
+    val data: T? = null,
+    val errors: List<AniListError>? = null
 )
 
 @Serializable
