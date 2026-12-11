@@ -119,28 +119,31 @@ fun formatLabel(context: Context, anime: AnimeEntity): String {
  * (stringResource) and for non-composable callers (Context.getString).
  */
 @Composable
-fun timeUntilText(airingAtMs: Long, nowMs: Long = System.currentTimeMillis()): String =
-    buildTimeUntil(airingAtMs, nowMs) { resId, args -> stringResource(resId, *args) }
+fun timeUntilText(airingAtMs: Long, nowMs: Long = System.currentTimeMillis()): String {
+    val (resId, args) = buildTimeUntil(airingAtMs, nowMs)
+    return stringResource(resId, *args)
+}
 
-fun timeUntilText(context: Context, airingAtMs: Long, nowMs: Long = System.currentTimeMillis()): String =
-    buildTimeUntil(airingAtMs, nowMs) { resId, args -> context.getString(resId, *args) }
+fun timeUntilText(context: Context, airingAtMs: Long, nowMs: Long = System.currentTimeMillis()): String {
+    val (resId, args) = buildTimeUntil(airingAtMs, nowMs)
+    return context.getString(resId, *args)
+}
 
 private fun buildTimeUntil(
     airingAtMs: Long,
-    nowMs: Long,
-    format: (Int, Array<out Any>) -> String
-): String {
+    nowMs: Long
+): Pair<Int, Array<out Any>> {
     val s = (airingAtMs - nowMs) / 1000
-    if (s <= 0) return format(R.string.time_now, emptyArray())
+    if (s <= 0) return R.string.time_now to emptyArray()
     val d = s / 86400
     val h = (s % 86400) / 3600
     val m = (s % 3600) / 60
     return when {
-        d > 0 -> if (h > 0) format(R.string.time_in_days_hours, arrayOf(d, h))
-            else format(R.string.time_in_days, arrayOf(d))
-        h > 0 -> if (m > 0) format(R.string.time_in_hours_minutes, arrayOf(h, m))
-            else format(R.string.time_in_hours, arrayOf(h))
-        else -> format(R.string.time_in_minutes, arrayOf(maxOf(1, m)))
+        d > 0 -> if (h > 0) R.string.time_in_days_hours to arrayOf(d, h)
+            else R.string.time_in_days to arrayOf(d)
+        h > 0 -> if (m > 0) R.string.time_in_hours_minutes to arrayOf(h, m)
+            else R.string.time_in_hours to arrayOf(h)
+        else -> R.string.time_in_minutes to arrayOf(maxOf(1, m))
     }
 }
 
