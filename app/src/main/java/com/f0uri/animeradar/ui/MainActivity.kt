@@ -162,7 +162,7 @@ fun AnimeRadarApp() {
     val appliedLanguage = remember { LocaleHelper.getLanguage(context) }
     LaunchedEffect(language) {
         if (language != appliedLanguage) {
-            recreate()
+            (context as? android.app.Activity)?.recreate()
         }
     }
     val onThemeToggle: () -> Unit = {
@@ -287,8 +287,8 @@ fun AnimeRadarApp() {
                             onNotificationOffsetChange = { settingsViewModel.setNotificationOffsetMinutes(it) },
                             onTestNotification = {
                                 island = IslandData(
-                                    title = stringResource(R.string.test_notification_title),
-                                    subtitle = stringResource(R.string.notif_new_episodes_sub, 1),
+                                    title = context.getString(R.string.test_notification_title),
+                                    subtitle = context.getString(R.string.notif_new_episodes_sub, 1),
                                     coverUrl = null,
                                     animeId = 0
                                 )
