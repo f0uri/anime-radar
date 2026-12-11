@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,6 +56,7 @@ import com.f0uri.animeradar.ui.common.SectionTitle
 import com.f0uri.animeradar.ui.common.formatLabel
 import com.f0uri.animeradar.ui.common.statusLabel
 import com.f0uri.animeradar.ui.common.timeUntilText
+import com.f0uri.animeradar.ui.theme.IosColors
 import com.f0uri.animeradar.ui.theme.NaghmaCard
 import com.f0uri.animeradar.ui.theme.naghmaColors
 import com.f0uri.animeradar.ui.theme.tapClickable
@@ -67,7 +70,9 @@ fun HomeScreen(
     onThemeToggle: () -> Unit,
     onSettingsClick: () -> Unit,
     onAnimeClick: (Int) -> Unit,
-    onBrowseClick: () -> Unit
+    onBrowseClick: () -> Unit,
+    updateVersion: String? = null,
+    onUpdateClick: () -> Unit = {}
 ) {
     val trending by viewModel.trending.collectAsState()
     val upcoming by viewModel.upcoming.collectAsState()
@@ -101,6 +106,50 @@ fun HomeScreen(
                 onThemeToggle = onThemeToggle,
                 onSettingsClick = onSettingsClick
             )
+        }
+
+        // Update banner: shown as soon as the silent check finds a newer
+        // release, so nobody has to discover updates in Settings.
+        if (updateVersion != null) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(IosColors.On)
+                        .tapClickable { onUpdateClick() }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Download,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.update_available_banner, updateVersion),
+                            color = Color.White,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = stringResource(R.string.install_tap_hint),
+                            color = Color.White.copy(alpha = 0.92f),
+                            fontSize = 13.sp
+                        )
+                    }
+                    IosChip(
+                        text = stringResource(R.string.install),
+                        selected = false,
+                        onClick = onUpdateClick
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
         }
 
         // Search pill: 48dp, fill bg, circle (reference HistoryScreen .srch)
