@@ -280,6 +280,43 @@ class AniListApiClient(private val client: OkHttpClient) {
     suspend fun getTrendingPage(page: Int, perPage: Int = 20): Result<List<AnimeEntity>> =
         queryMediaList(GET_TRENDING, mapOf("page" to page, "perPage" to perPage))
 
+    /**
+     * One page of the huge library: every anime, most popular first,
+     * optionally limited to one season. A null season/year means "all".
+     */
+    suspend fun getBrowsePage(
+        page: Int,
+        season: String?,
+        seasonYear: Int?,
+        perPage: Int = 30
+    ): Result<BrowsePageResult> {
+        return try {
+            val response = executeQuery(
+                GET_BROWSE,
+                mapOf(
+                    "page" to page,
+                    "perPage" to perPage,
+                    "season" to season,
+                    "year" to seasonYear
+                )
+            )
+            val data = json.decodeFromString<AniListResponse<AniListData>>(response)
+            val firstError = data.errors?.firstOrNull()
+            if (firstError != null) {
+                return Result.failure(Exception(firstError.message))
+            }
+            val mediaList = (data.data?.Page?.media ?: emptyList()).filterNotNull()
+            Result.success(
+                BrowsePageResult(
+                    items = mediaList.filter { !it.isAdult }.map { convertToEntity(it) },
+                    hasNextPage = data.data?.Page?.pageInfo?.hasNextPage ?: false
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     /** Rich details: trailer, top characters, PREQUEL/SEQUEL relations, recommendations. */
     suspend fun getMediaDetails(id: Int): Result<MediaRichDetails> {
         return try {
@@ -385,6 +422,18 @@ class AniListApiClient(private val client: OkHttpClient) {
     /** Network search, best match first (Claude search, 25 results). */
     suspend fun searchNetwork(query: String): Result<List<AnimeEntity>> =
         queryMediaList(SEARCH_NETWORK_QUERY, mapOf("search" to query))
+
+    /** Huge library: one page, popularity order, optional season filter. */
+    private val GET_BROWSE = """
+        query (${'$'}page: Int, ${'$'}perPage: Int, ${'$'}season: MediaSeason, ${'$'}year: Int) {
+            Page(page: ${'$'}page, perPage: ${'$'}perPage) {
+                pageInfo { hasNextPage }
+                media(type: ANIME, isAdult: false, season: ${'$'}season, seasonYear: ${'$'}year, sort: POPULARITY_DESC) {
+                    $MEDIA_FIELDS
+                }
+            }
+        }
+    """.trimIndent()
 
     private val GET_FILTERED = """
         query (${'$'}genres: [String], ${'$'}season: MediaSeason, ${'$'}year: Int) {
@@ -608,3 +657,9 @@ class AniListApiClient(private val client: OkHttpClient) {
         return "${date.year ?: 0}-${"%02d".format(date.month ?: 1)}-${"%02d".format(date.day ?: 1)}"
     }
 }
+
+/** One page of the huge library (defined here, not in AniListModels). */
+data class BrowsePageResult(
+    val items: List<AnimeEntity>,
+    val hasNextPage: Boolean
+)
