@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,6 +29,8 @@ import com.f0uri.animeradar.ui.common.timeUntilText
 import com.f0uri.animeradar.ui.components.IosRow
 import com.f0uri.animeradar.ui.components.IosSwitch
 import com.f0uri.animeradar.ui.theme.naghmaColors
+import androidx.compose.ui.res.stringResource
+import com.f0uri.animeradar.R
 
 @Composable
 fun LibraryScreen(
@@ -45,6 +48,7 @@ fun LibraryScreen(
     val followedAnime by viewModel.followedAnime.collectAsState()
 
     val colors = naghmaColors()
+    val context = LocalContext.current
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -52,7 +56,7 @@ fun LibraryScreen(
     ) {
         item {
             ScreenHeader(
-                title = "متابعاتي",
+                title = stringResource(R.string.tab_following),
                 isDarkTheme = isDarkTheme,
                 onThemeToggle = onThemeToggle,
                 onSettingsClick = onSettingsClick
@@ -70,8 +74,8 @@ fun LibraryScreen(
                     .background(MaterialTheme.colorScheme.surface)
             ) {
                 IosRow(
-                    label = "إشعارات الحلقات الجديدة",
-                    subLabel = "تنبيه فور عرض الحلقة",
+                    label = stringResource(R.string.notif_new_episodes),
+                    subLabel = stringResource(R.string.notif_new_episodes_sub),
                     trailing = {
                         IosSwitch(
                             checked = notificationsEnabled,
@@ -81,7 +85,7 @@ fun LibraryScreen(
                 )
                 // Notification timing: tap cycles عند البث / قبل 10 دقائق / قبل 30 دقيقة
                 IosRow(
-                    label = "وقت التنبيه",
+                    label = stringResource(R.string.notif_offset),
                     value = notificationOffsetLabel(notificationOffsetMinutes),
                     showDivider = true,
                     onClick = {
@@ -95,7 +99,7 @@ fun LibraryScreen(
                     }
                 )
                 IosRow(
-                    label = "إرسال إشعار تجريبي",
+                    label = stringResource(R.string.send_test_notification),
                     showDivider = true,
                     onClick = { onTestNotification() }
                 )
@@ -106,14 +110,14 @@ fun LibraryScreen(
             // Section header inside the screen's 20dp gutter, the way the
             // reference stacks IosSectionHeader inside its h20 column.
             Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                SectionTitle("أنميات أتابعها")
+                SectionTitle(stringResource(R.string.following_title))
             }
         }
 
         if (followedAnime.isEmpty()) {
             item {
                 Text(
-                    text = "لا توجد متابعات بعد.\nاضغط على الجرس بجانب أي أنمي لتصلك إشعارات حلقاته.",
+                    text = stringResource(R.string.no_following),
                     color = colors.mute,
                     fontSize = 17.sp,
                     lineHeight = 30.sp,
@@ -137,9 +141,9 @@ fun LibraryScreen(
                         GroupedAnimeRow(
                             anime = anime,
                             subtitle1 = if (ep != null && at != null) {
-                                "الحلقة $ep ${timeUntilText(at)}"
+                                context.getString(R.string.episode_and_time, ep, timeUntilText(context, at))
                             } else {
-                                "لا توجد حلقة قادمة"
+                                context.getString(R.string.no_next_episode)
                             },
                             subtitle2 = null,
                             followed = true,
