@@ -62,24 +62,45 @@ class AnimeRepository(
         }
     }
 
-    // Home Screen Data (network, Claude design)
+    // Home Screen Data (network, Claude design). Every successful list is
+    // also cached in Room, so tapping any visible anime opens its details
+    // from the DB even when the network then fails (slow connection /
+    // AniList rate limit) instead of a full error screen.
+    private suspend fun cacheList(result: Result<List<AnimeEntity>>): Result<List<AnimeEntity>> {
+        try {
+            result.getOrNull()?.let { if (it.isNotEmpty()) animeDao.insertAll(it) }
+        } catch (e: Exception) {
+            // Caching is best-effort; never fail the load over it.
+        }
+        return result
+    }
+
     suspend fun getHomeAiringTrending(): Result<List<AnimeEntity>> =
-        anilistClient.getAiringTrending()
+        cacheList(anilistClient.getAiringTrending())
 
     suspend fun getHomeUpcoming(): Result<List<AnimeEntity>> =
-        anilistClient.getUpcoming()
+        cacheList(anilistClient.getUpcoming())
 
     suspend fun getHomeTopScored(): Result<List<AnimeEntity>> =
-        anilistClient.getTopScored()
+        cacheList(anilistClient.getTopScored())
 
     suspend fun getHomeOldAnime(): Result<List<AnimeEntity>> =
-        anilistClient.getOldAnime()
+        cacheList(anilistClient.getOldAnime())
 
     suspend fun searchNetwork(query: String): Result<List<AnimeEntity>> =
-        anilistClient.searchNetwork(query)
+        cacheList(anilistClient.searchNetwork(query))
 
-    suspend fun getDaySchedule(fromSec: Long, toSec: Long, page: Int): Result<com.f0uri.animeradar.data.api.DayScheduleResult> =
-        anilistClient.getDaySchedule(fromSec, toSec, page)
+    suspend fun getDaySchedule(fromSec: Long, toSec: Long, page: Int): Result<com.f0uri.animeradar.data.api.DayScheduleResult> {
+        val result = anilistClient.getDaySchedule(fromSec, toSec, page)
+        try {
+            result.getOrNull()?.items?.map { it.anime }?.let {
+                if (it.isNotEmpty()) animeDao.insertAll(it)
+            }
+        } catch (e: Exception) {
+            // Best-effort cache only.
+        }
+        return result
+    }
 
     /**
      * Fetches one anime from the network and caches it in Room.
@@ -102,8 +123,17 @@ class AnimeRepository(
         anilistClient.getMediaDetails(animeId)
 
     /** Browse: one page of the huge library (popularity order, optional season). */
-    suspend fun getBrowsePage(page: Int, season: String?, seasonYear: Int?): Result<com.f0uri.animeradar.data.api.BrowsePageResult> =
-        anilistClient.getBrowsePage(page, season, seasonYear)
+    suspend fun getBrowsePage(page: Int, season: String?, seasonYear: Int?): Result<com.f0uri.animeradar.data.api.BrowsePageResult> {
+        val result = anilistClient.getBrowsePage(page, season, seasonYear)
+        try {
+            result.getOrNull()?.items?.let {
+                if (it.isNotEmpty()) animeDao.insertAll(it)
+            }
+        } catch (e: Exception) {
+            // Best-effort cache only.
+        }
+        return result
+    }
 
     /** Advanced filter: genre + season + year, or studio (Studio query). */
     suspend fun filterAnime(
@@ -112,19 +142,27 @@ class AnimeRepository(
         seasonYear: Int?,
         studio: String?
     ): Result<List<AnimeEntity>> {
-        return if (!studio.isNullOrBlank()) {
-            anilistClient.searchByStudio(studio.trim())
-        } else {
-            anilistClient.filterAnime(genres, season, seasonYear)
-        }
+        return cacheList(
+            if (!studio.isNullOrBlank()) {
+                anilistClient.searchByStudio(studio.trim())
+            } else {
+                anilistClient.filterAnime(genres, season, seasonYear)
+            }
+        )
     }
 
     /** Random pick from the popular pages, for "ماذا أشاهد؟". */
     suspend fun getSurpriseAnime(): Result<AnimeEntity?> {
         val page = (1..5).random()
-        return anilistClient.getTrendingPage(page).mapCatching { list ->
+        val result = anilistClient.getTrendingPage(page).mapCatching { list ->
             list.randomOrNull() ?: throw Exception("لا توجد نتائج")
         }
+        try {
+            result.getOrNull()?.let { animeDao.insert(it) }
+        } catch (e: Exception) {
+            // Best-effort cache only.
+        }
+        return result
     }
 
     /** Refreshes the next-episode data of every followed anime from the network. */
