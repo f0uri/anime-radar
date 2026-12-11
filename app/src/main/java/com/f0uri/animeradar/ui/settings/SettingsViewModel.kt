@@ -66,11 +66,20 @@ class SettingsViewModel(private val context: Context) : ViewModel() {
         object Checking : UpdateState()
         object NoUpdate : UpdateState()
         data class UpdateAvailable(val version: String, val notes: String?, val downloadUrl: String) : UpdateState()
-        object Downloading : UpdateState()
+        /** Live download progress 0..100, or -1 when the size is unknown. */
+        data class Downloading(val progress: Int) : UpdateState()
         object Installing : UpdateState()
         /** Resource id of the (generic) error message; the screen renders it. */
         data class Error(val messageRes: Int) : UpdateState()
     }
+
+    /**
+     * Set by the silent background check (app start) when a newer release
+     * exists, so Home can show the update banner without the user having
+     * to open Settings and check manually.
+     */
+    private val _availableUpdate = MutableStateFlow<UpdateState.UpdateAvailable?>(null)
+    val availableUpdate: StateFlow<UpdateState.UpdateAvailable?> = _availableUpdate
 
     fun setNotificationsEnabled(enabled: Boolean) {
         _notificationsEnabled.value = enabled
@@ -143,38 +152,79 @@ class SettingsViewModel(private val context: Context) : ViewModel() {
         return time.format(formatter)
     }
 
+    /** Fetches (version, notes, apkUrl) of the latest GitHub release. */
+    private suspend fun fetchLatestRelease(): Triple<String, String?, String> =
+        withContext(Dispatchers.IO) {
+            val conn = (URL("https://api.github.com/repos/f0uri/anime-radar/releases/latest").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("Accept", "application/vnd.github+json")
+                connectTimeout = 15000
+                readTimeout = 15000
+            }
+            val code = conn.responseCode
+            val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText() ?: ""
+            if (code !in 200..299) throw Exception("HTTP $code")
+            val tagName = Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1)?.removePrefix("v") ?: ""
+            val releaseNotes = Regex("\"body\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").find(body)?.groupValues?.get(1)
+                ?.replace("\\r\\n", "\n")?.replace("\\n", "\n")?.replace("\\\"", "\"")
+            val apkUrl = Regex("\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.apk)\"").find(body)?.groupValues?.get(1) ?: ""
+            Triple(tagName, releaseNotes, apkUrl)
+        }
+
     fun checkForUpdates() {
         viewModelScope.launch {
             _updateState.value = UpdateState.Checking
             try {
-                val (tag, notes, downloadUrl) = withContext(Dispatchers.IO) {
-                    val conn = (URL("https://api.github.com/repos/f0uri/anime-radar/releases/latest").openConnection() as HttpURLConnection).apply {
-                        requestMethod = "GET"
-                        setRequestProperty("Accept", "application/vnd.github+json")
-                        connectTimeout = 15000
-                        readTimeout = 15000
-                    }
-                    val code = conn.responseCode
-                    val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText() ?: ""
-                    if (code !in 200..299) throw Exception("HTTP $code")
-                    val tagName = Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1)?.removePrefix("v") ?: ""
-                    val releaseNotes = Regex("\"body\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").find(body)?.groupValues?.get(1)
-                        ?.replace("\\r\\n", "\n")?.replace("\\n", "\n")?.replace("\\\"", "\"")
-                    val apkUrl = Regex("\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.apk)\"").find(body)?.groupValues?.get(1) ?: ""
-                    Triple(tagName, releaseNotes, apkUrl)
-                }
+                val (tag, notes, downloadUrl) = fetchLatestRelease()
                 val current = BuildConfig.VERSION_NAME
                 if (tag.isEmpty()) {
                     _updateState.value = UpdateState.Error(R.string.update_error_read_version)
                 } else if (isNewerVersion(tag, current)) {
-                    _updateState.value = UpdateState.UpdateAvailable(tag, notes, downloadUrl)
+                    val available = UpdateState.UpdateAvailable(tag, notes, downloadUrl)
+                    _updateState.value = available
+                    _availableUpdate.value = available
                 } else {
                     _updateState.value = UpdateState.NoUpdate
+                    _availableUpdate.value = null
                 }
             } catch (e: Exception) {
                 _updateState.value = UpdateState.Error(R.string.update_error_check)
                 kotlinx.coroutines.delay(3000)
                 _updateState.value = UpdateState.Idle
+            }
+        }
+    }
+
+    /**
+     * Silent check on app start (throttled to once per 6 hours): when a
+     * newer release exists, Home shows the update banner and one system
+     * notification is posted per new version, so the user never has to
+     * discover updates by checking Settings manually.
+     */
+    fun checkForUpdatesSilently() {
+        val now = System.currentTimeMillis()
+        val lastCheck = prefs.getLong("last_update_check", 0L)
+        if (now - lastCheck < 6 * 60 * 60 * 1000L) return
+        prefs.edit().putLong("last_update_check", now).apply()
+        viewModelScope.launch {
+            try {
+                val (tag, notes, downloadUrl) = fetchLatestRelease()
+                if (tag.isNotEmpty() && isNewerVersion(tag, BuildConfig.VERSION_NAME)) {
+                    _availableUpdate.value = UpdateState.UpdateAvailable(tag, notes, downloadUrl)
+                    if (prefs.getString("last_notified_update", null) != tag) {
+                        prefs.edit().putString("last_notified_update", tag).apply()
+                        try {
+                            com.f0uri.animeradar.notification.NotificationManager(context.applicationContext)
+                                .showUpdateNotification(tag, notes)
+                        } catch (e: Exception) {
+                            // Notification is best-effort; the banner still shows.
+                        }
+                    }
+                } else {
+                    _availableUpdate.value = null
+                }
+            } catch (e: Exception) {
+                // Silent: a failed background check must never bother the user.
             }
         }
     }
@@ -193,14 +243,37 @@ class SettingsViewModel(private val context: Context) : ViewModel() {
 
     fun installUpdate(downloadUrl: String) {
         viewModelScope.launch {
-            _updateState.value = UpdateState.Downloading
+            _updateState.value = UpdateState.Downloading(0)
             try {
                 val apkFile = withContext(Dispatchers.IO) {
                     val dir = File(context.cacheDir, "updates").apply { mkdirs() }
                     val file = File(dir, "sukun-update.apk")
                     val conn = (URL(downloadUrl).openConnection() as HttpURLConnection).apply { instanceFollowRedirects = true; connectTimeout = 30000; readTimeout = 120000 }
                     if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}")
-                    conn.inputStream.use { input -> file.outputStream().use { out -> input.copyTo(out) } }
+                    // Live progress: copy in chunks and publish the percent
+                    // so the user watches the download move instead of
+                    // staring at a spinner on a slow connection.
+                    val totalBytes = conn.contentLengthLong
+                    var downloadedBytes = 0L
+                    var lastReported = -1
+                    conn.inputStream.use { input ->
+                        file.outputStream().use { out ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                out.write(buffer, 0, read)
+                                downloadedBytes += read
+                                val percent = if (totalBytes > 0) {
+                                    ((downloadedBytes * 100) / totalBytes).toInt().coerceIn(0, 100)
+                                } else -1
+                                if (percent != lastReported) {
+                                    lastReported = percent
+                                    _updateState.value = UpdateState.Downloading(percent)
+                                }
+                            }
+                        }
+                    }
                     file
                 }
                 _updateState.value = UpdateState.Installing

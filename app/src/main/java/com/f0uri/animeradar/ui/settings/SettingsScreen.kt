@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -511,24 +512,43 @@ private fun UpdateStatusBlock(state: SettingsViewModel.UpdateState) {
             )
         }
         is SettingsViewModel.UpdateState.Downloading -> {
-            Row(
+            // Live download progress bar + percent, so the wait is visible.
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    color = colors.acc,
-                    strokeWidth = 2.dp
-                )
                 Text(
-                    text = stringResource(R.string.downloading_update),
+                    text = if (state.progress >= 0) {
+                        stringResource(R.string.downloading_update_progress, state.progress)
+                    } else {
+                        stringResource(R.string.downloading_update)
+                    },
                     fontSize = 15.sp,
                     fontFamily = IosFonts,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+                if (state.progress >= 0) {
+                    LinearProgressIndicator(
+                        progress = { state.progress / 100f },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = colors.acc,
+                        trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = colors.acc,
+                        trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                    )
+                }
             }
         }
         is SettingsViewModel.UpdateState.Installing -> {
@@ -566,7 +586,9 @@ private fun getUpdateStatusText(
         is SettingsViewModel.UpdateState.Checking -> stringResource(R.string.update_status_checking)
         is SettingsViewModel.UpdateState.NoUpdate -> stringResource(R.string.update_status_noupdate, currentVersion)
         is SettingsViewModel.UpdateState.UpdateAvailable -> stringResource(R.string.update_available_banner, state.version)
-        is SettingsViewModel.UpdateState.Downloading -> stringResource(R.string.downloading_update)
+        is SettingsViewModel.UpdateState.Downloading ->
+            if (state.progress >= 0) stringResource(R.string.downloading_update_progress, state.progress)
+            else stringResource(R.string.downloading_update)
         is SettingsViewModel.UpdateState.Installing -> stringResource(R.string.installing_update)
         is SettingsViewModel.UpdateState.Error -> stringResource(R.string.update_status_error)
     }
