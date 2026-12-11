@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,13 +83,19 @@ import com.f0uri.animeradar.ui.components.glassyPress
 import com.f0uri.animeradar.ui.theme.IosColors
 import com.f0uri.animeradar.ui.theme.NaghmaTheme
 import com.f0uri.animeradar.ui.theme.naghmaColors
+import com.f0uri.animeradar.R
 import com.f0uri.animeradar.util.ClickSound
+import com.f0uri.animeradar.util.LocaleHelper
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.delay
 import okhttp3.OkHttpClient
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -117,7 +124,7 @@ fun AnimeRadarApp() {
     val httpClient = remember { OkHttpClient.Builder().build() }
     val anilistClient = remember { AniListApiClient(httpClient) }
     val jikanClient = remember { JikanApiClient(httpClient) }
-    val repository = remember { AnimeRepository(database, anilistClient, jikanClient) }
+    val repository = remember { AnimeRepository(database, anilistClient, jikanClient, context = context) }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
@@ -147,6 +154,15 @@ fun AnimeRadarApp() {
         factory = viewModelFactory { initializer { SettingsViewModel(context) } }
     )
     val notificationsEnabled by settingsViewModel.notificationsEnabled.collectAsState()
+    // Language: when the saved language changes, recreate so the new
+    // locale + layout direction apply immediately (no manual restart).
+    val language by settingsViewModel.language.collectAsState()
+    val appliedLanguage = remember { LocaleHelper.getLanguage(context) }
+    LaunchedEffect(language) {
+        if (language != appliedLanguage) {
+            recreate()
+        }
+    }
     val onThemeToggle: () -> Unit = {
         isDarkTheme = !isDarkTheme
         settingsViewModel.setDarkMode(isDarkTheme)
@@ -181,10 +197,11 @@ fun AnimeRadarApp() {
     // Hide tab bar on the settings screen
     val showTabBar = currentRoute != "settings"
 
-    // The whole UI is Arabic: force right-to-left layout even when the
-    // phone's system language is not Arabic, otherwise every row renders
-    // flipped (labels left, switches right).
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    // Layout direction follows the app language — RTL for Arabic, LTR
+    // for English — not the phone's system language, otherwise Arabic
+    // rows render flipped on a non-Arabic phone.
+    val layoutDirection = if (language == "en") LayoutDirection.Ltr else LayoutDirection.Rtl
+    CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
     NaghmaTheme(darkTheme = isDarkTheme) {
         val colors = naghmaColors()
         Scaffold(
@@ -266,8 +283,8 @@ fun AnimeRadarApp() {
                             onNotificationOffsetChange = { settingsViewModel.setNotificationOffsetMinutes(it) },
                             onTestNotification = {
                                 island = IslandData(
-                                    title = "إشعار تجريبي",
-                                    subtitle = "الحلقة 1 متاحة الآن",
+                                    title = stringResource(R.string.test_notification_title),
+                                    subtitle = stringResource(R.string.notif_new_episodes_sub, 1),
                                     coverUrl = null,
                                     animeId = 0
                                 )
