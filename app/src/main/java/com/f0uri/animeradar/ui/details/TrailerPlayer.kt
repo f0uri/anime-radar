@@ -35,6 +35,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.ui.PlayerView
 import com.f0uri.animeradar.R
 import com.f0uri.animeradar.data.api.TrailerStream
@@ -159,12 +162,28 @@ private fun PlayerSurface(stream: TrailerStream, modifier: Modifier = Modifier) 
                 .setAudioAttributes(audioAttributes, true)
                 .build()
                 .apply {
-                    setMediaItem(
-                        MediaItem.Builder()
-                            .setUri(stream.url)
-                            .setMimeType(mimeTypeFor(stream))
-                            .build()
-                    )
+                    val audioUrl = stream.audioUrl
+                    if (audioUrl != null) {
+                        // Adaptive pair: video-only + audio-only tracks
+                        // merged into one playback.
+                        val factory = ProgressiveMediaSource.Factory(
+                            DefaultHttpDataSource.Factory()
+                        )
+                        val videoSource = factory.createMediaSource(
+                            MediaItem.fromUri(stream.url)
+                        )
+                        val audioSource = factory.createMediaSource(
+                            MediaItem.fromUri(audioUrl)
+                        )
+                        setMediaSource(MergingMediaSource(videoSource, audioSource))
+                    } else {
+                        setMediaItem(
+                            MediaItem.Builder()
+                                .setUri(stream.url)
+                                .setMimeType(mimeTypeFor(stream))
+                                .build()
+                        )
+                    }
                     playWhenReady = true
                     prepare()
                 }
