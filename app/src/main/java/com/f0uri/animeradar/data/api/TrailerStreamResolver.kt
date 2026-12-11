@@ -29,6 +29,8 @@ import java.util.concurrent.TimeUnit
 data class TrailerStream(
     val url: String,
     val kind: Kind,
+    /** Separate audio track URL for adaptive (video-only + audio-only) pairs. */
+    val audioUrl: String? = null,
 ) {
     enum class Kind { PROGRESSIVE, HLS, DASH }
 }
@@ -192,27 +194,10 @@ object TrailerStreamResolver {
     )
 
     private val youtubeClients = listOf(
-        // ANDROID_VR is the most reliable client right now: it still
-        // returns plain progressive URLs without a PO token or a
-        // sign-in wall on most videos.
-        Client(
-            name = "ANDROID_VR",
-            version = "1.60.19",
-            clientNumber = "28",
-            userAgent = "com.google.android.apps.youtube.vr.oculus/1.60.19 " +
-                "(Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
-            deviceMake = "Oculus",
-            deviceModel = "Quest 3",
-            osName = "Android",
-            osVersion = "12L",
-            androidSdkVersion = 32,
-        ),
-        Client(
-            name = "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
-            version = "2.0",
-            clientNumber = "85",
-            userAgent = BROWSER_USER_AGENT,
-        ),
+        // ANDROID/IOS first: verified 2026-12-11 they answer OK fast
+        // with plain adaptive-format URLs (video-only + audio-only),
+        // which pickStream pairs up. ANDROID_VR can hit a sign-in
+        // wall, so it is a fallback now.
         Client(
             name = "ANDROID",
             version = "20.10.38",
@@ -232,6 +217,24 @@ object TrailerStreamResolver {
             deviceModel = "iPhone16,2",
             osName = "iPhone",
             osVersion = "17.5.1.21F90",
+        ),
+        Client(
+            name = "ANDROID_VR",
+            version = "1.60.19",
+            clientNumber = "28",
+            userAgent = "com.google.android.apps.youtube.vr.oculus/1.60.19 " +
+                "(Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+            deviceMake = "Oculus",
+            deviceModel = "Quest 3",
+            osName = "Android",
+            osVersion = "12L",
+            androidSdkVersion = 32,
+        ),
+        Client(
+            name = "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+            version = "2.0",
+            clientNumber = "85",
+            userAgent = BROWSER_USER_AGENT,
         ),
         Client(
             name = "WEB",
@@ -374,6 +377,28 @@ object TrailerStreamResolver {
         if (progressiveUrl != null) {
             return TrailerStream(progressiveUrl, TrailerStream.Kind.PROGRESSIVE)
         }
+        // ANDROID/IOS clients return only adaptive formats: separate
+        // video-only and audio-only tracks with plain URLs. Pair the
+        // best H.264 video (<=720p) with the best MP4 audio; ExoPlayer
+        // merges them at playback.
+        val adaptive = data.adaptiveFormats ?: emptyList()
+        val videoTrack = adaptive
+            .filter { it.url != null && (it.mimeType ?: "").startsWith("video/mp4") }
+            .sortedByDescending { it.height ?: 0 }
+            .let { tracks ->
+                tracks.firstOrNull { (it.height ?: 0) in 1..720 }
+                    ?: tracks.firstOrNull()
+            }
+        val audioTrack = adaptive
+            .filter { it.url != null && (it.mimeType ?: "").startsWith("audio/mp4") }
+            .maxByOrNull { it.bitrate ?: 0 }
+        if (videoTrack?.url != null && audioTrack?.url != null) {
+            return TrailerStream(
+                url = videoTrack.url,
+                kind = TrailerStream.Kind.PROGRESSIVE,
+                audioUrl = audioTrack.url,
+            )
+        }
         data.hlsManifestUrl?.let { url ->
             if (url.isNotBlank()) return TrailerStream(url, TrailerStream.Kind.HLS)
         }
@@ -453,6 +478,7 @@ object TrailerStreamResolver {
     @Serializable
     private data class StreamingData(
         val formats: List<StreamFormat>? = null,
+        val adaptiveFormats: List<StreamFormat>? = null,
         val hlsManifestUrl: String? = null,
         val dashManifestUrl: String? = null,
     )
@@ -461,6 +487,7 @@ object TrailerStreamResolver {
     private data class StreamFormat(
         val mimeType: String? = null,
         val height: Int? = null,
+        val bitrate: Int? = null,
         val url: String? = null,
         val signatureCipher: String? = null,
     )
