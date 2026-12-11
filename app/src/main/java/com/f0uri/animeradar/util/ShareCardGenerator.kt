@@ -77,7 +77,7 @@ object ShareCardGenerator {
                 textAlign = Paint.Align.CENTER
                 isAntiAlias = true
             }
-            canvas.drawText("تتبّع إصدارات الأنمي", CARD_W / 2f, 205f, brandSubPaint)
+            canvas.drawText(context.getString(R.string.share_brand_sub), CARD_W / 2f, 205f, brandSubPaint)
 
             // Cover: 560x840, rounded 40, overlapping the header
             val coverBitmap = loadCover(context, anime.coverImageUrl)
@@ -125,9 +125,9 @@ object ShareCardGenerator {
 
             // Next episode / status line
             val nextLine = if (anime.nextAiringEpisode != null && anime.nextAiringAt != null) {
-                "الحلقة ${anime.nextAiringEpisode} · ${formatFullDate(anime.nextAiringAt)}"
+                context.getString(R.string.episode_badge, anime.nextAiringEpisode, formatFullDate(anime.nextAiringAt))
             } else {
-                statusLabel(anime.status).ifEmpty { displayTitle(anime) }
+                statusLabel(context, anime.status).ifEmpty { displayTitle(anime) }
             }
             val linePaint = Paint().apply {
                 color = 0xFFFA2D48.toInt()
@@ -181,6 +181,6 @@ object ShareCardGenerator {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(Intent.createChooser(intent, "مشاركة بطاقة الأنمي"))
+        context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_card)))
     }
 }
