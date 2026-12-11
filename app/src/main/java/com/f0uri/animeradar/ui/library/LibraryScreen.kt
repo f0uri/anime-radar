@@ -2,6 +2,7 @@ package com.f0uri.animeradar.ui.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -102,7 +103,11 @@ fun LibraryScreen(
         }
 
         item {
-            SectionTitle("أنميات أتابعها")
+            // Section header inside the screen's 20dp gutter, the way the
+            // reference stacks IosSectionHeader inside its h20 column.
+            Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                SectionTitle("أنميات أتابعها")
+            }
         }
 
         if (followedAnime.isEmpty()) {

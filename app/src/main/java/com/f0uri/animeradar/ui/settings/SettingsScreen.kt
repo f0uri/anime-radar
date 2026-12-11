@@ -582,16 +582,13 @@ private fun OptionRow(
     onClick: () -> Unit
 ) {
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    // Same option row as the reference MainScreen's FormatOption: 16/12
+    // padding, glassy press, accent check when selected.
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .glassyPress(RoundedCornerShape(12.dp), interaction) { onClick() }
-            .background(
-                if (selected) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-                else Color.Transparent,
-                RoundedCornerShape(12.dp)
-            )
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
