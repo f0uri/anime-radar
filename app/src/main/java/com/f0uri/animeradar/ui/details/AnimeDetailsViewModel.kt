@@ -26,6 +26,8 @@ class AnimeDetailsViewModel(
     context: Context
 ) : ViewModel() {
 
+    private val appContext = context.applicationContext
+
     private val _anime = MutableStateFlow<AnimeEntity?>(null)
     val anime: StateFlow<AnimeEntity?> = _anime
 
@@ -38,7 +40,12 @@ class AnimeDetailsViewModel(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
 
-    private val translator = SynopsisTranslator(context.applicationContext)
+    /**
+     * ML Kit translator — created ONLY on the first translate tap, never on
+     * details open. Creating the ML Kit client in init/constructor could
+     * throw on some devices and crash the sheet before anything renders.
+     */
+    private val translatorLazy = lazy { SynopsisTranslator(appContext) }
 
     private val _translation = MutableStateFlow<String?>(null)
     val translation: StateFlow<String?> = _translation
@@ -56,7 +63,13 @@ class AnimeDetailsViewModel(
         viewModelScope.launch {
             repository.getWatchStatus(animeId).collect { _isFollowed.value = it != null }
         }
-        _translation.value = translator.cachedTranslation(animeId)
+        // Cached translation only reads SharedPreferences (no ML Kit), and
+        // even that read is guarded — a bad prefs read must never kill open.
+        try {
+            _translation.value = SynopsisTranslator.cachedTranslation(appContext, animeId)
+        } catch (e: Exception) {
+            _translation.value = null
+        }
         if (_translation.value != null) _translationState.value = TranslationState.Done
         refresh()
     }
@@ -64,7 +77,11 @@ class AnimeDetailsViewModel(
     fun toggleFollow() {
         val anime = _anime.value ?: return
         viewModelScope.launch {
-            repository.toggleFollow(anime)
+            try {
+                repository.toggleFollow(anime)
+            } catch (e: Exception) {
+                // Follow state is best-effort; a DB failure must not crash.
+            }
         }
     }
 
@@ -78,8 +95,14 @@ class AnimeDetailsViewModel(
         ) return
         viewModelScope.launch {
             _translationState.value = TranslationState.Translating
-            val result = translator.translate(animeId, synopsis) {
-                _translationState.value = TranslationState.DownloadingModel
+            // The lazy translator is created here (first translate tap).
+            // Its creation can throw too, so it is covered by the same guard.
+            val result = try {
+                translatorLazy.value.translate(animeId, synopsis) {
+                    _translationState.value = TranslationState.DownloadingModel
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
             }
             result.onSuccess {
                 _translation.value = it
@@ -92,21 +115,39 @@ class AnimeDetailsViewModel(
 
     fun refresh() {
         viewModelScope.launch {
-            _isLoading.value = true
-            val result = repository.fetchAnimeById(animeId)
-            if (result.isFailure && _anime.value == null) {
-                _error.value = "تعذر الاتصال بالخادم"
+            try {
+                _isLoading.value = true
+                val result = repository.fetchAnimeById(animeId)
+                if (result.isFailure && _anime.value == null) {
+                    _error.value = "تعذر الاتصال بالخادم"
+                }
+            } catch (e: Exception) {
+                if (_anime.value == null) {
+                    _error.value = "تعذر الاتصال بالخادم"
+                }
+            } finally {
+                _isLoading.value = false
             }
-            _isLoading.value = false
         }
         viewModelScope.launch {
-            repository.getMediaDetails(animeId)
-                .onSuccess { _richDetails.value = it }
+            try {
+                repository.getMediaDetails(animeId)
+                    .onSuccess { _richDetails.value = it }
+            } catch (e: Exception) {
+                // Rich details (trailer / characters / similar) are optional;
+                // the sheet works without them.
+            }
         }
     }
 
     override fun onCleared() {
-        translator.close()
+        // Only close the translator if it was ever created (lazy).
+        if (translatorLazy.isInitialized()) {
+            try {
+                translatorLazy.value.close()
+            } catch (e: Exception) {
+            }
+        }
         super.onCleared()
     }
 }

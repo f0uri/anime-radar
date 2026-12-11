@@ -171,8 +171,13 @@ fun AnimeDetailsSheet(
                 .padding(horizontal = 20.dp)
                 .padding(top = 14.dp, bottom = 24.dp)
         ) {
+            // Read once into a local val: `anime` is a delegated state
+            // read, so the compiler cannot smart-cast it and `anime!!`
+            // could throw on a stale read. The local val is null-checked
+            // by the `when` below, so no `!!` is needed anywhere.
+            val currentAnime = anime
             when {
-                anime == null && isLoading -> {
+                currentAnime == null && isLoading -> {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -184,7 +189,7 @@ fun AnimeDetailsSheet(
                         Text(text = stringResource(R.string.loading_dots), color = colors.mute, fontSize = 17.sp)
                     }
                 }
-                anime == null -> {
+                currentAnime == null -> {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -215,7 +220,7 @@ fun AnimeDetailsSheet(
                 }
                 else -> {
                     SheetContent(
-                        anime = anime!!,
+                        anime = currentAnime,
                         isFollowed = isFollowed,
                         onToggleFollow = { viewModel.toggleFollow() },
                         translation = translation,
