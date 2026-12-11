@@ -14,13 +14,14 @@ android {
         applicationId = "com.f0uri.animeradar"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
         vectorDrawables {
             useSupportLibrary = true
         }
         // Arabic-only UI: strip other locales' string resources from libraries
-        resConfigs("ar")
+        // Arabic + English UI: values-en must NOT be stripped from the APK.
+        resConfigs("ar", "en")
         // Tecno Spark 40 Pro is arm64. ML Kit translate ships a ~16 MB native
         // lib per ABI (4 ABIs = ~62 MB uncompressed in the APK) — keep only
         // arm64 to drop the other three ABIs (~46 MB). No other dependency
