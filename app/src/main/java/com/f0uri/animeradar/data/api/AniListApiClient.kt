@@ -155,8 +155,8 @@ class AniListApiClient(private val client: OkHttpClient) {
     """.trimIndent()
 
     private val GET_AIRING_TRENDING = """
-        query {
-            Page(perPage: 15) {
+        query (${'$'}page: Int) {
+            Page(page: ${'$'}page, perPage: 15) {
                 pageInfo { hasNextPage, lastPage }
                 media(type: ANIME, isAdult: false, status: RELEASING, sort: TRENDING_DESC) {
                     $MEDIA_FIELDS
@@ -166,8 +166,8 @@ class AniListApiClient(private val client: OkHttpClient) {
     """.trimIndent()
 
     private val GET_UPCOMING = """
-        query {
-            Page(perPage: 15) {
+        query (${'$'}page: Int) {
+            Page(page: ${'$'}page, perPage: 15) {
                 pageInfo { hasNextPage, lastPage }
                 media(type: ANIME, isAdult: false, status: NOT_YET_RELEASED, sort: POPULARITY_DESC) {
                     $MEDIA_FIELDS
@@ -177,8 +177,8 @@ class AniListApiClient(private val client: OkHttpClient) {
     """.trimIndent()
 
     private val GET_TOP_SCORED = """
-        query {
-            Page(perPage: 10) {
+        query (${'$'}page: Int) {
+            Page(page: ${'$'}page, perPage: 15) {
                 pageInfo { hasNextPage, lastPage }
                 media(type: ANIME, isAdult: false, status: RELEASING, sort: SCORE_DESC) {
                     $MEDIA_FIELDS
@@ -188,8 +188,8 @@ class AniListApiClient(private val client: OkHttpClient) {
     """.trimIndent()
 
     private val GET_OLD_ANIME = """
-        query {
-            Page(perPage: 15) {
+        query (${'$'}page: Int) {
+            Page(page: ${'$'}page, perPage: 15) {
                 pageInfo { hasNextPage, lastPage }
                 media(type: ANIME, isAdult: false, status: FINISHED, sort: POPULARITY_DESC) {
                     $MEDIA_FIELDS
@@ -404,20 +404,20 @@ class AniListApiClient(private val client: OkHttpClient) {
     }
 
     /** Releasing now, most trending first (Claude home section 1). */
-    suspend fun getAiringTrending(): Result<List<AnimeEntity>> =
-        queryMediaList(GET_AIRING_TRENDING, emptyMap())
+    suspend fun getAiringTrending(page: Int = 1): Result<List<AnimeEntity>> =
+        queryMediaList(GET_AIRING_TRENDING, mapOf("page" to page))
 
     /** Not yet released, most popular first (Claude home section 2). */
-    suspend fun getUpcoming(): Result<List<AnimeEntity>> =
-        queryMediaList(GET_UPCOMING, emptyMap())
+    suspend fun getUpcoming(page: Int = 1): Result<List<AnimeEntity>> =
+        queryMediaList(GET_UPCOMING, mapOf("page" to page))
 
     /** Releasing now, best scored first (Claude home section 3). */
-    suspend fun getTopScored(): Result<List<AnimeEntity>> =
-        queryMediaList(GET_TOP_SCORED, emptyMap())
+    suspend fun getTopScored(page: Int = 1): Result<List<AnimeEntity>> =
+        queryMediaList(GET_TOP_SCORED, mapOf("page" to page))
 
     /** Finished anime, most popular first (home section 4: old anime). */
-    suspend fun getOldAnime(): Result<List<AnimeEntity>> =
-        queryMediaList(GET_OLD_ANIME, emptyMap())
+    suspend fun getOldAnime(page: Int = 1): Result<List<AnimeEntity>> =
+        queryMediaList(GET_OLD_ANIME, mapOf("page" to page))
 
     /** Network search, best match first (Claude search, 25 results). */
     suspend fun searchNetwork(query: String): Result<List<AnimeEntity>> =
