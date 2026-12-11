@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -23,10 +25,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,13 +34,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.f0uri.animeradar.data.db.AnimeEntity
+import com.f0uri.animeradar.ui.components.IosChip
+import com.f0uri.animeradar.ui.components.IosIconButton
 import com.f0uri.animeradar.ui.common.GroupedAnimeRow
 import com.f0uri.animeradar.ui.common.PosterCard
 import com.f0uri.animeradar.ui.common.ScreenHeader
@@ -49,9 +52,7 @@ import com.f0uri.animeradar.ui.common.SectionTitle
 import com.f0uri.animeradar.ui.common.formatLabel
 import com.f0uri.animeradar.ui.common.statusLabel
 import com.f0uri.animeradar.ui.common.timeUntilText
-import com.f0uri.animeradar.ui.theme.NaghmaCard
 import com.f0uri.animeradar.ui.theme.naghmaColors
-import com.f0uri.animeradar.ui.theme.tapClickable
 
 @Composable
 fun HomeScreen(
@@ -84,7 +85,7 @@ fun HomeScreen(
         modifier = Modifier.weight(1f),
         contentPadding = PaddingValues(top = 30.dp, bottom = 140.dp)
     ) {
-        // Header: title 34sp + 44dp circular theme toggle (HTML .top / .tg)
+        // Header: title 34sp + gear + theme toggle (reference .top / .tg)
         item {
             ScreenHeader(
                 title = "الأنمي",
@@ -94,7 +95,8 @@ fun HomeScreen(
             )
         }
 
-        // Search pill: 48dp, fill bg, radius 999 (HTML .srch) + filter button
+        // Search pill: 48dp, fill bg, circle (reference HistoryScreen .srch)
+        // + filter button
         item {
             Row(
                 modifier = Modifier
@@ -103,85 +105,78 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-            Surface(
+            Row(
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp),
-                shape = RoundedCornerShape(999.dp),
-                color = colors.fill
+                    .height(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Search,
-                        contentDescription = "بحث",
-                        tint = colors.mute,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    TextField(
-                        value = searchQuery,
-                        onValueChange = { viewModel.onSearchQueryChange(it) },
-                        modifier = Modifier.weight(1f),
-                        placeholder = {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = "بحث",
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    modifier = Modifier.size(20.dp)
+                )
+                BasicTextField(
+                    value = searchQuery,
+                    onValueChange = { viewModel.onSearchQueryChange(it) },
+                    modifier = Modifier.weight(1f),
+                    textStyle = TextStyle(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 17.sp,
+                        fontFamily = com.f0uri.animeradar.ui.theme.IosFonts
+                    ),
+                    singleLine = true,
+                    decorationBox = { inner ->
+                        if (searchQuery.isEmpty()) {
                             Text(
                                 text = "ابحث عن أنمي",
-                                color = colors.mute,
-                                fontSize = 17.sp
-                            )
-                        },
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                            focusedTextColor = colors.ink,
-                            unfocusedTextColor = colors.ink,
-                            cursorColor = colors.acc
-                        ),
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyLarge
-                    )
-                    if (searchQuery.isNotEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .tapClickable { viewModel.clearSearch() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = "مسح",
-                                tint = colors.mute,
-                                modifier = Modifier.size(20.dp)
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                fontSize = 17.sp,
+                                fontFamily = com.f0uri.animeradar.ui.theme.IosFonts
                             )
                         }
+                        inner()
+                    }
+                )
+                if (searchQuery.isNotEmpty()) {
+                    IosIconButton(onClick = { viewModel.clearSearch() }) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "مسح",
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
             }
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(colors.fill, RoundedCornerShape(50.dp))
-                    .tapClickable { showFilterSheet = true },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Tune,
-                    contentDescription = "تصفية",
-                    tint = if (filter != null) colors.acc else colors.ink,
-                    modifier = Modifier.size(24.dp)
-                )
+            IosIconButton(onClick = { showFilterSheet = true }) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Tune,
+                        contentDescription = "تصفية",
+                        tint = if (filter != null) colors.acc
+                            else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
             }
         }
 
         if (isSearchMode) {
-            // Search results (HTML #res): grouped list rows
+            // Search results (HTML #res): grouped list rows, shown only
+            // while a search is active
             when {
                 isSearching -> {
                     item { LoadingBlock() }
@@ -202,30 +197,28 @@ fun HomeScreen(
                 else -> {
                     item { Spacer(modifier = Modifier.height(16.dp)) }
                     item {
-                        NaghmaCard(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp)
+                                .padding(horizontal = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column {
-                                searchResults.forEachIndexed { index, anime ->
-                                    GroupedAnimeRow(
-                                        anime = anime,
-                                        subtitle1 = rowSubtitle1(anime),
-                                        subtitle2 = rowSubtitle2(anime),
-                                        followed = followedIds.contains(anime.id),
-                                        isFirst = index == 0,
-                                        onToggleFollow = { viewModel.toggleFollow(anime) },
-                                        onClick = { onAnimeClick(anime.id) }
-                                    )
-                                }
+                            searchResults.forEach { anime ->
+                                GroupedAnimeRow(
+                                    anime = anime,
+                                    subtitle1 = rowSubtitle1(anime),
+                                    subtitle2 = rowSubtitle2(anime),
+                                    followed = followedIds.contains(anime.id),
+                                    onToggleFollow = { viewModel.toggleFollow(anime) },
+                                    onClick = { onAnimeClick(anime.id) }
+                                )
                             }
                         }
                     }
                 }
             }
         } else if (filter != null) {
-            // Filter results: grouped list rows (same layout as search)
+            // Filter results: same standalone rows as search
             when {
                 isFiltering -> {
                     item { LoadingBlock() }
@@ -245,19 +238,11 @@ fun HomeScreen(
                                 fontSize = 17.sp,
                                 textAlign = TextAlign.Center
                             )
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = colors.fill,
-                                modifier = Modifier.tapClickable { viewModel.clearFilter() }
-                            ) {
-                                Text(
-                                    text = "مسح التصفية",
-                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = colors.ink
-                                )
-                            }
+                            IosChip(
+                                text = "مسح التصفية",
+                                selected = false,
+                                onClick = { viewModel.clearFilter() }
+                            )
                         }
                     }
                 }
@@ -274,42 +259,32 @@ fun HomeScreen(
                             Text(
                                 text = "نتائج التصفية (${filterResults.size})",
                                 color = colors.ink,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 21.sp
                             )
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = colors.fill,
-                                modifier = Modifier.tapClickable { viewModel.clearFilter() }
-                            ) {
-                                Text(
-                                    text = "مسح التصفية",
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = colors.acc
-                                )
-                            }
+                            IosChip(
+                                text = "مسح التصفية",
+                                selected = false,
+                                onClick = { viewModel.clearFilter() }
+                            )
                         }
                     }
                     item {
-                        NaghmaCard(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp)
+                                .padding(horizontal = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column {
-                                filterResults.forEachIndexed { index, anime ->
-                                    GroupedAnimeRow(
-                                        anime = anime,
-                                        subtitle1 = rowSubtitle1(anime),
-                                        subtitle2 = rowSubtitle2(anime),
-                                        followed = followedIds.contains(anime.id),
-                                        isFirst = index == 0,
-                                        onToggleFollow = { viewModel.toggleFollow(anime) },
-                                        onClick = { onAnimeClick(anime.id) }
-                                    )
-                                }
+                            filterResults.forEach { anime ->
+                                GroupedAnimeRow(
+                                    anime = anime,
+                                    subtitle1 = rowSubtitle1(anime),
+                                    subtitle2 = rowSubtitle2(anime),
+                                    followed = followedIds.contains(anime.id),
+                                    onToggleFollow = { viewModel.toggleFollow(anime) },
+                                    onClick = { onAnimeClick(anime.id) }
+                                )
                             }
                         }
                     }
@@ -360,23 +335,21 @@ fun HomeScreen(
                         }
                     }
                     item {
-                        NaghmaCard(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp)
+                                .padding(horizontal = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column {
-                                topScored.forEachIndexed { index, anime ->
-                                    GroupedAnimeRow(
-                                        anime = anime,
-                                        subtitle1 = rowSubtitle1(anime),
-                                        subtitle2 = rowSubtitle2(anime),
-                                        followed = followedIds.contains(anime.id),
-                                        isFirst = index == 0,
-                                        onToggleFollow = { viewModel.toggleFollow(anime) },
-                                        onClick = { onAnimeClick(anime.id) }
-                                    )
-                                }
+                            topScored.forEach { anime ->
+                                GroupedAnimeRow(
+                                    anime = anime,
+                                    subtitle1 = rowSubtitle1(anime),
+                                    subtitle2 = rowSubtitle2(anime),
+                                    followed = followedIds.contains(anime.id),
+                                    onToggleFollow = { viewModel.toggleFollow(anime) },
+                                    onClick = { onAnimeClick(anime.id) }
+                                )
                             }
                         }
                     }
@@ -484,18 +457,10 @@ private fun ErrorBlock(message: String, onRetry: () -> Unit) {
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-        Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = colors.fill,
-            modifier = Modifier.tapClickable { onRetry() }
-        ) {
-            Text(
-                text = "إعادة المحاولة",
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = colors.ink
-            )
-        }
+        IosChip(
+            text = "إعادة المحاولة",
+            selected = false,
+            onClick = onRetry
+        )
     }
 }

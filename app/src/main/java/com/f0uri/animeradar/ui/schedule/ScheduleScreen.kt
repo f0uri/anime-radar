@@ -15,19 +15,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -40,7 +40,8 @@ import com.f0uri.animeradar.ui.common.ScreenHeader
 import com.f0uri.animeradar.ui.common.displayTitle
 import com.f0uri.animeradar.ui.common.formatTimeHHmm
 import com.f0uri.animeradar.ui.common.timeUntilText
-import com.f0uri.animeradar.ui.theme.NaghmaCard
+import com.f0uri.animeradar.ui.components.IosChip
+import com.f0uri.animeradar.ui.components.IosIconButton
 import com.f0uri.animeradar.ui.theme.naghmaColors
 import com.f0uri.animeradar.ui.theme.tapClickable
 import com.f0uri.animeradar.util.CalendarHelper
@@ -82,7 +83,8 @@ fun ScheduleScreen(
             onSettingsClick = onSettingsClick
         )
 
-        // Day strip: 58dp chips, 18dp radius (HTML .days / .dy)
+        // Day strip: 7 days from today, first one labelled «اليوم» —
+        // pill chips (reference IosChip shape), selected in red.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -95,9 +97,10 @@ fun ScheduleScreen(
                 Column(
                     modifier = Modifier
                         .width(58.dp)
+                        .clip(CircleShape)
                         .background(
-                            if (isSelected) colors.acc else colors.fill,
-                            RoundedCornerShape(18.dp)
+                            if (isSelected) colors.acc
+                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
                         )
                         .tapClickable { viewModel.selectDay(index) }
                         .padding(vertical = 8.dp),
@@ -111,7 +114,7 @@ fun ScheduleScreen(
                     Text(
                         text = date.dayOfMonth.toString(),
                         fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = if (isSelected) Color.White else colors.ink
                     )
                 }
@@ -160,19 +163,11 @@ fun ScheduleScreen(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 8.dp)
                     )
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = colors.fill,
-                        modifier = Modifier
-                            .padding(top = 12.dp)
-                            .tapClickable { viewModel.refresh() }
-                    ) {
-                        Text(
+                    Box(modifier = Modifier.padding(top = 12.dp)) {
+                        IosChip(
                             text = "إعادة المحاولة",
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.ink
+                            selected = false,
+                            onClick = { viewModel.refresh() }
                         )
                     }
                 }
@@ -194,60 +189,50 @@ fun ScheduleScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp)
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    item {
-                        NaghmaCard(modifier = Modifier.fillMaxWidth()) {
-                            Column {
-                                episodes.forEachIndexed { index, item ->
-                                    val airingAtMs = item.airingAtSec * 1000L
-                                    val aired = airingAtMs < nowMs
-                                    GroupedAnimeRow(
-                                        anime = item.anime,
-                                        subtitle1 = "الحلقة ${item.episode} · " +
-                                            if (aired) "تم العرض" else timeUntilText(airingAtMs),
-                                        subtitle2 = null,
-                                        followed = followedIds.contains(item.anime.id),
-                                        isFirst = index == 0,
-                                        dimmed = aired,
-                                        leading = {
-                                            Text(
-                                                text = formatTimeHHmm(airingAtMs, zone),
-                                                color = colors.mute,
-                                                fontSize = 14.sp,
-                                                textAlign = TextAlign.Center,
-                                                modifier = Modifier.widthIn(min = 44.dp)
-                                            )
-                                        },
-                                        extraAction = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(40.dp)
-                                                    .tapClickable {
-                                                        CalendarHelper.addEpisodeToCalendar(
-                                                            context,
-                                                            displayTitle(item.anime),
-                                                            item.episode,
-                                                            airingAtMs,
-                                                            item.anime.duration
-                                                        )
-                                                    },
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.CalendarToday,
-                                                    contentDescription = "إضافة إلى التقويم",
-                                                    tint = colors.acc,
-                                                    modifier = Modifier.size(24.dp)
-                                                )
-                                            }
-                                        },
-                                        onToggleFollow = { viewModel.toggleFollow(item.anime) },
-                                        onClick = { onAnimeClick(item.anime.id) }
+                    items(episodes.size) { index ->
+                        val item = episodes[index]
+                        val airingAtMs = item.airingAtSec * 1000L
+                        val aired = airingAtMs < nowMs
+                        GroupedAnimeRow(
+                            anime = item.anime,
+                            subtitle1 = "الحلقة ${item.episode} · " +
+                                if (aired) "تم العرض" else timeUntilText(airingAtMs),
+                            subtitle2 = null,
+                            followed = followedIds.contains(item.anime.id),
+                            dimmed = aired,
+                            leading = {
+                                Text(
+                                    text = formatTimeHHmm(airingAtMs, zone),
+                                    color = colors.mute,
+                                    fontSize = 14.sp,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.widthIn(min = 44.dp)
+                                )
+                            },
+                            extraAction = {
+                                IosIconButton(onClick = {
+                                    CalendarHelper.addEpisodeToCalendar(
+                                        context,
+                                        displayTitle(item.anime),
+                                        item.episode,
+                                        airingAtMs,
+                                        item.anime.duration
+                                    )
+                                }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.CalendarToday,
+                                        contentDescription = "إضافة إلى التقويم",
+                                        tint = colors.acc,
+                                        modifier = Modifier.size(24.dp)
                                     )
                                 }
-                            }
-                        }
+                            },
+                            onToggleFollow = { viewModel.toggleFollow(item.anime) },
+                            onClick = { onAnimeClick(item.anime.id) }
+                        )
                     }
                     if (hasMore) {
                         item {
@@ -257,21 +242,11 @@ fun ScheduleScreen(
                                     .padding(top = 16.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = colors.fill,
-                                    modifier = Modifier.tapClickable {
-                                        viewModel.loadDay(selectedDayIndex, loadMore = true)
-                                    }
-                                ) {
-                                    Text(
-                                        text = "عرض المزيد",
-                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = colors.ink
-                                    )
-                                }
+                                IosChip(
+                                    text = "عرض المزيد",
+                                    selected = false,
+                                    onClick = { viewModel.loadDay(selectedDayIndex, loadMore = true) }
+                                )
                             }
                         }
                     }

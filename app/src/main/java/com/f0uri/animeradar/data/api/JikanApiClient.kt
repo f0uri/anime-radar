@@ -2,8 +2,10 @@ package com.f0uri.animeradar.data.api
 
 import com.f0uri.animeradar.data.db.AnimeEntity
 import com.f0uri.animeradar.data.db.EpisodeEntity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -11,17 +13,21 @@ import okhttp3.Request
 
 class JikanApiClient(private val client: OkHttpClient) {
     private val BASE_URL = "https://api.jikan.moe/v4"
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
+
+    /** HTTP GET + body read off the main thread (never block the UI). */
+    private suspend fun fetch(url: String): String = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url(url).get().build()
+        val response = client.newCall(request).execute()
+        response.use { it.body?.string() ?: throw Exception("Empty response") }
+    }
 
     suspend fun getSchedule(): Flow<Result<Map<String, List<JikanScheduleItem>>>> = flow {
         try {
-            val request = Request.Builder()
-                .url("$BASE_URL/schedules")
-                .get()
-                .build()
-
-            val response = client.newCall(request).execute()
-            val body = response.body?.string() ?: throw Exception("Empty response")
+            val body = fetch("$BASE_URL/schedules")
             val data = json.decodeFromString<JikanResponse<JikanScheduleResponse>>(body)
             emit(Result.success(data.data.data))
         } catch (e: Exception) {
@@ -31,13 +37,7 @@ class JikanApiClient(private val client: OkHttpClient) {
 
     suspend fun getAnimeDetails(malId: Int): Flow<Result<JikanAnime>> = flow {
         try {
-            val request = Request.Builder()
-                .url("$BASE_URL/anime/$malId/full")
-                .get()
-                .build()
-
-            val response = client.newCall(request).execute()
-            val body = response.body?.string() ?: throw Exception("Empty response")
+            val body = fetch("$BASE_URL/anime/$malId/full")
             val data = json.decodeFromString<JikanResponse<JikanAnime>>(body)
             emit(Result.success(data.data))
         } catch (e: Exception) {
@@ -47,13 +47,7 @@ class JikanApiClient(private val client: OkHttpClient) {
 
     suspend fun getEpisodes(malId: Int, page: Int = 1): Flow<Result<List<JikanEpisode>>> = flow {
         try {
-            val request = Request.Builder()
-                .url("$BASE_URL/anime/$malId/episodes?page=$page")
-                .get()
-                .build()
-
-            val response = client.newCall(request).execute()
-            val body = response.body?.string() ?: throw Exception("Empty response")
+            val body = fetch("$BASE_URL/anime/$malId/episodes?page=$page")
             val data = json.decodeFromString<JikanResponse<JikanEpisodesResponse>>(body)
             emit(Result.success(data.data.data))
         } catch (e: Exception) {
@@ -64,13 +58,7 @@ class JikanApiClient(private val client: OkHttpClient) {
     suspend fun searchAnime(query: String, page: Int = 1): Flow<Result<List<JikanAnime>>> = flow {
         try {
             val encodedQuery = query.replace(" ", "%20")
-            val request = Request.Builder()
-                .url("$BASE_URL/anime?q=$encodedQuery&page=$page&sfw=true")
-                .get()
-                .build()
-
-            val response = client.newCall(request).execute()
-            val body = response.body?.string() ?: throw Exception("Empty response")
+            val body = fetch("$BASE_URL/anime?q=$encodedQuery&page=$page&sfw=true")
             val data = json.decodeFromString<JikanResponse<List<JikanAnime>>>(body)
             emit(Result.success(data.data))
         } catch (e: Exception) {
@@ -80,13 +68,7 @@ class JikanApiClient(private val client: OkHttpClient) {
 
     suspend fun getSeasonalAnime(year: Int, season: String, page: Int = 1): Flow<Result<List<JikanAnime>>> = flow {
         try {
-            val request = Request.Builder()
-                .url("$BASE_URL/seasons/$year/$season?page=$page&sfw=true")
-                .get()
-                .build()
-
-            val response = client.newCall(request).execute()
-            val body = response.body?.string() ?: throw Exception("Empty response")
+            val body = fetch("$BASE_URL/seasons/$year/$season?page=$page&sfw=true")
             val data = json.decodeFromString<JikanResponse<List<JikanAnime>>>(body)
             emit(Result.success(data.data))
         } catch (e: Exception) {

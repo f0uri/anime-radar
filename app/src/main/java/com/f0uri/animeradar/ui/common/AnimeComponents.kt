@@ -7,26 +7,26 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -39,8 +39,12 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.f0uri.animeradar.data.db.AnimeEntity
+import com.f0uri.animeradar.ui.components.CoverArt
+import com.f0uri.animeradar.ui.components.IosIconButton
+import com.f0uri.animeradar.ui.components.IosSectionHeader
+import com.f0uri.animeradar.ui.components.glassyPress
+import com.f0uri.animeradar.ui.theme.hueGradient
 import com.f0uri.animeradar.ui.theme.naghmaColors
-import com.f0uri.animeradar.ui.theme.tapClickable
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -117,9 +121,12 @@ fun nextEpisodeBadge(anime: AnimeEntity): String {
     }
 }
 
-// ===== Shared pieces (Claude HTML classes) =====
+// ===== Shared pieces (Naghma design reference) =====
 
-/** Screen header (HTML .top): 34sp title + 44dp circular buttons (theme toggle + settings gear). */
+/**
+ * Screen header (reference MainScreen .top): 34sp SemiBold title + the
+ * 44dp circular settings gear next to the 44dp theme toggle.
+ */
 @Composable
 fun ScreenHeader(
     title: String,
@@ -127,66 +134,63 @@ fun ScreenHeader(
     onThemeToggle: () -> Unit,
     onSettingsClick: () -> Unit
 ) {
-    val colors = naghmaColors()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
             .padding(bottom = 16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.displayLarge,
-            color = colors.ink,
-            fontWeight = FontWeight.Bold,
-            fontSize = 34.sp
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(colors.fill, RoundedCornerShape(50.dp))
-                    .tapClickable { onSettingsClick() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Filled.Settings,
-                    contentDescription = "الإعدادات",
-                    tint = colors.ink,
-                    modifier = Modifier.size(24.dp)
-                )
+            // Settings gear (44dp circle, fill background)
+            IosIconButton(onClick = onSettingsClick) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Settings,
+                        contentDescription = "الإعدادات",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(colors.fill, RoundedCornerShape(50.dp))
-                    .tapClickable { onThemeToggle() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (isDarkTheme) androidx.compose.material.icons.Icons.Filled.LightMode else androidx.compose.material.icons.Icons.Filled.DarkMode,
-                    contentDescription = "تغيير المظهر",
-                    tint = colors.ink,
-                    modifier = Modifier.size(24.dp)
-                )
+            // Theme toggle (44dp circle, fill background)
+            IosIconButton(onClick = onThemeToggle) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isDarkTheme) Icons.Filled.WbSunny
+                            else Icons.Filled.DarkMode,
+                        contentDescription = "تغيير المظهر",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
         }
     }
 }
 
-/** Section title: 21sp bold, margin 26px 4px 12px (HTML .sec h2). */
+/** Section title — the reference IosSectionHeader (13sp muted). */
 @Composable
 fun SectionTitle(text: String) {
-    val colors = naghmaColors()
-    Text(
-        text = text,
-        fontSize = 21.sp,
-        fontWeight = FontWeight.Bold,
-        color = colors.ink,
-        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 26.dp, bottom = 12.dp)
-    )
+    IosSectionHeader(text = text)
 }
 
 /** 40dp circle bell button, accent color, filled when followed (HTML .ib). */
@@ -197,46 +201,23 @@ fun FollowBellButton(
     modifier: Modifier = Modifier
 ) {
     val colors = naghmaColors()
-    Box(
-        modifier = modifier
-            .size(40.dp)
-            .tapClickable { onToggle() },
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = if (followed) Icons.Filled.Notifications else Icons.Outlined.Notifications,
-            contentDescription = "متابعة",
-            tint = colors.acc,
-            modifier = Modifier.size(24.dp)
-        )
+    Box(modifier = modifier.size(40.dp), contentAlignment = Alignment.Center) {
+        IosIconButton(onClick = onToggle) {
+            Icon(
+                imageVector = if (followed) Icons.Filled.NotificationsActive
+                    else Icons.Filled.Notifications,
+                contentDescription = "متابعة",
+                tint = colors.acc,
+                modifier = Modifier.size(24.dp)
+            )
+        }
     }
 }
 
-/** Poster cover image: 52x74, 12dp radius (HTML .th). */
-@Composable
-fun PosterThumb(
-    imageUrl: String?,
-    contentDescription: String?,
-    modifier: Modifier = Modifier
-) {
-    val colors = naghmaColors()
-    AsyncImage(
-        model = ImageRequest.Builder(LocalContext.current)
-            .data(imageUrl)
-            .crossfade(true)
-            .build(),
-        contentDescription = contentDescription,
-        contentScale = ContentScale.Crop,
-        modifier = modifier
-            .size(52.dp, 74.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(colors.fill)
-    )
-}
-
 /**
- * Poster card: 136dp wide, 2:3, 20dp radius, glass badge at the bottom,
- * title below (14sp medium, max 2 lines) — HTML .cd / .cv / .bg.
+ * Poster card: 136dp wide, 2:3, 14dp corners (CoverArt's corner), hue
+ * gradient while the image loads, glass badge at the bottom, title below
+ * (14sp medium, max 2 lines).
  */
 @Composable
 fun PosterCard(
@@ -245,18 +226,17 @@ fun PosterCard(
     modifier: Modifier = Modifier
 ) {
     val colors = naghmaColors()
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(
         modifier = modifier
             .width(136.dp)
-            .tapClickable { onClick() }
+            .glassyPress(RoundedCornerShape(14.dp), interaction) { onClick() }
     ) {
         Box(
             modifier = Modifier
                 .width(136.dp)
-                .aspectRatio(2f / 3f)
-                .shadow(12.dp, RoundedCornerShape(20.dp))
-                .clip(RoundedCornerShape(20.dp))
-                .background(colors.fill)
+                .clip(RoundedCornerShape(14.dp))
+                .background(hueGradient(displayTitle(anime)))
         ) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
@@ -265,7 +245,9 @@ fun PosterCard(
                     .build(),
                 contentDescription = displayTitle(anime),
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(2f / 3f)
             )
             // Glass badge (HTML .bg): rgba(0,0,0,.45), white 11sp, centered
             Box(
@@ -290,7 +272,6 @@ fun PosterCard(
         }
         Text(
             text = displayTitle(anime),
-            style = MaterialTheme.typography.titleSmall,
             color = colors.ink,
             fontWeight = FontWeight.Medium,
             fontSize = 14.sp,
@@ -303,9 +284,10 @@ fun PosterCard(
 }
 
 /**
- * One grouped-list row: 52x74 thumb, title (max 2 lines), up to two 14sp mute
- * subtitle lines, 40dp bell button — HTML .rw with .th / .l / .ib.
- * [leading] is rendered before the thumb (used by the schedule time column).
+ * One grouped-list row, styled like the reference HistoryScreen row:
+ * standalone 18dp card, 56dp CoverArt, 17sp Medium title, 14sp muted
+ * subtitles, actions grouped in equal 40dp targets — plus the app's
+ * follow bell, calendar action and optional schedule-time column.
  */
 @Composable
 fun GroupedAnimeRow(
@@ -313,7 +295,6 @@ fun GroupedAnimeRow(
     subtitle1: String?,
     subtitle2: String?,
     followed: Boolean,
-    isFirst: Boolean,
     dimmed: Boolean = false,
     leading: @Composable (() -> Unit)? = null,
     extraAction: @Composable (() -> Unit)? = null,
@@ -321,67 +302,61 @@ fun GroupedAnimeRow(
     onClick: () -> Unit
 ) {
     val colors = naghmaColors()
-    Column(
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .glassyPress(RoundedCornerShape(18.dp), interaction) { onClick() }
             .alpha(if (dimmed) 0.55f else 1f)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (!isFirst) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(0.5.dp)
-                    .padding(start = 16.dp)
-                    .background(colors.sep)
-            )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .tapClickable { onClick() }
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        leading?.invoke()
+        CoverArt(
+            title = displayTitle(anime),
+            thumbnailUrl = anime.coverImageUrl ?: "",
+            size = 56.dp
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            leading?.invoke()
-            PosterThumb(
-                imageUrl = anime.coverImageUrl,
-                contentDescription = displayTitle(anime)
+            Text(
+                text = displayTitle(anime),
+                color = colors.ink,
+                fontWeight = FontWeight.Medium,
+                fontSize = 17.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
+            subtitle1?.let {
                 Text(
-                    text = displayTitle(anime),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.ink,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    lineHeight = 20.sp
+                    text = it,
+                    color = colors.mute,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                subtitle1?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.mute,
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                subtitle2?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.mute,
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             }
+            subtitle2?.let {
+                Text(
+                    text = it,
+                    color = colors.mute,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        // The actions sit in one aligned group: equal 40dp targets,
+        // equal gaps, vertically centred.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             extraAction?.invoke()
             FollowBellButton(followed = followed, onToggle = onToggleFollow)
         }

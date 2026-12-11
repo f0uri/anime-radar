@@ -1,23 +1,22 @@
 package com.f0uri.animeradar.ui.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -26,10 +25,9 @@ import com.f0uri.animeradar.ui.common.GroupedAnimeRow
 import com.f0uri.animeradar.ui.common.ScreenHeader
 import com.f0uri.animeradar.ui.common.SectionTitle
 import com.f0uri.animeradar.ui.common.timeUntilText
-import com.f0uri.animeradar.ui.theme.NaghmaCard
-import com.f0uri.animeradar.ui.theme.NaghmaSwitch
+import com.f0uri.animeradar.ui.components.IosRow
+import com.f0uri.animeradar.ui.components.IosSwitch
 import com.f0uri.animeradar.ui.theme.naghmaColors
-import com.f0uri.animeradar.ui.theme.tapClickable
 
 @Composable
 fun LibraryScreen(
@@ -61,106 +59,52 @@ fun LibraryScreen(
             )
         }
 
-        // Notification settings group (HTML #v2 .grp)
+        // Notification settings group (reference SettingsScreen: grouped
+        // card with IosRow rows + iOS switches)
         item {
-            NaghmaCard(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(MaterialTheme.colorScheme.surface)
             ) {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "إشعارات الحلقات الجديدة",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colors.ink,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 17.sp
-                            )
-                            Text(
-                                text = "تنبيه فور عرض الحلقة",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.mute,
-                                fontSize = 14.sp
-                            )
-                        }
-                        NaghmaSwitch(
+                IosRow(
+                    label = "إشعارات الحلقات الجديدة",
+                    subLabel = "تنبيه فور عرض الحلقة",
+                    trailing = {
+                        IosSwitch(
                             checked = notificationsEnabled,
                             onCheckedChange = onNotificationsToggle
                         )
                     }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(0.5.dp)
-                            .padding(start = 16.dp)
-                            .background(colors.sep)
-                    )
-                    // Notification timing: tap cycles عند البث / قبل 10 دقائق / قبل 30 دقيقة
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .tapClickable {
-                                onNotificationOffsetChange(
-                                    when (notificationOffsetMinutes) {
-                                        0 -> 10
-                                        10 -> 30
-                                        else -> 0
-                                    }
-                                )
+                )
+                // Notification timing: tap cycles عند البث / قبل 10 دقائق / قبل 30 دقيقة
+                IosRow(
+                    label = "وقت التنبيه",
+                    value = notificationOffsetLabel(notificationOffsetMinutes),
+                    showDivider = true,
+                    onClick = {
+                        onNotificationOffsetChange(
+                            when (notificationOffsetMinutes) {
+                                0 -> 10
+                                10 -> 30
+                                else -> 0
                             }
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "وقت التنبيه",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colors.ink,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 17.sp
-                            )
-                            Text(
-                                text = notificationOffsetLabel(notificationOffsetMinutes),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.mute,
-                                fontSize = 14.sp
-                            )
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(0.5.dp)
-                            .padding(start = 16.dp)
-                            .background(colors.sep)
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .tapClickable { onTestNotification() }
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "إرسال إشعار تجريبي",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = colors.ink,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 17.sp
                         )
                     }
-                }
+                )
+                IosRow(
+                    label = "إرسال إشعار تجريبي",
+                    showDivider = true,
+                    onClick = { onTestNotification() }
+                )
             }
         }
 
         item {
+            // Section header inside the screen's 20dp gutter, the way the
+            // reference stacks IosSectionHeader inside its h20 column.
             Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                 SectionTitle("أنميات أتابعها")
             }
@@ -181,29 +125,27 @@ fun LibraryScreen(
             }
         } else {
             item {
-                NaghmaCard(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column {
-                        followedAnime.forEachIndexed { index, anime ->
-                            val ep = anime.nextAiringEpisode
-                            val at = anime.nextAiringAt
-                            GroupedAnimeRow(
-                                anime = anime,
-                                subtitle1 = if (ep != null && at != null) {
-                                    "الحلقة $ep ${timeUntilText(at)}"
-                                } else {
-                                    "لا توجد حلقة قادمة"
-                                },
-                                subtitle2 = null,
-                                followed = true,
-                                isFirst = index == 0,
-                                onToggleFollow = { viewModel.toggleFollow(anime) },
-                                onClick = { onAnimeClick(anime.id) }
-                            )
-                        }
+                    followedAnime.forEach { anime ->
+                        val ep = anime.nextAiringEpisode
+                        val at = anime.nextAiringAt
+                        GroupedAnimeRow(
+                            anime = anime,
+                            subtitle1 = if (ep != null && at != null) {
+                                "الحلقة $ep ${timeUntilText(at)}"
+                            } else {
+                                "لا توجد حلقة قادمة"
+                            },
+                            subtitle2 = null,
+                            followed = true,
+                            onToggleFollow = { viewModel.toggleFollow(anime) },
+                            onClick = { onAnimeClick(anime.id) }
+                        )
                     }
                 }
             }
