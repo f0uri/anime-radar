@@ -71,14 +71,106 @@ object TrailerStreamResolver {
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
     /** Resolves a stream for the given AniList trailer site. */
-    suspend fun resolve(site: String?, videoId: String): TrailerStream =
+    suspend fun resolve(
+        site: String?,
+        videoId: String,
+        fallbackTitle: String? = null,
+    ): TrailerStream =
         withContext(Dispatchers.IO) {
-            if (site == "dailymotion") {
-                resolveDailymotion(videoId)
-            } else {
-                resolveYoutube(videoId)
+            try {
+                if (site == "dailymotion") {
+                    resolveDailymotion(videoId)
+                } else {
+                    resolveYoutube(videoId)
+                }
+            } catch (primaryFailure: Exception) {
+                // The AniList trailer ID can be region-locked, removed, or
+                // bot-walled. Fall back to other trailer sources for the
+                // same anime before giving up: Jikan promo videos first,
+                // then a Dailymotion search (its streams are not walled).
+                val title = fallbackTitle?.takeIf { it.isNotBlank() }
+                    ?: throw primaryFailure
+                resolveViaJikan(title, skipVideoId = videoId)
+                    ?: resolveViaDailymotionSearch(title)
+                    ?: throw primaryFailure
             }
         }
+
+    // ===== Jikan fallback =====
+
+    /**
+     * Finds the anime on Jikan (MyAnimeList) by title and tries each of
+     * its promo/trailer YouTube IDs until one resolves to a stream.
+     */
+    private fun resolveViaJikan(title: String, skipVideoId: String): TrailerStream? {
+        return try {
+            val searchUrl = "https://api.jikan.moe/v4/anime?limit=1&sfw&q=" +
+                java.net.URLEncoder.encode(title, "UTF-8")
+            val searchBody = httpGet(searchUrl) ?: return null
+            val malId = json.parseToJsonElement(searchBody).jsonObject["data"]
+                ?.let { it as? JsonArray }?.firstOrNull()
+                ?.let { it as? JsonObject }?.get("mal_id")
+                ?.let { it as? JsonPrimitive }?.contentOrNull?.toIntOrNull()
+                ?: return null
+            val videosBody = httpGet(
+                "https://api.jikan.moe/v4/anime/$malId/videos"
+            ) ?: return null
+            val promos = json.parseToJsonElement(videosBody).jsonObject["data"]
+                ?.let { it as? JsonObject }?.get("promo")
+                ?.let { it as? JsonArray } ?: return null
+            val youtubeIds = promos.mapNotNull { promo ->
+                (promo as? JsonObject)?.get("trailer")
+                    ?.let { it as? JsonObject }?.get("youtube_id")
+                    ?.let { it as? JsonPrimitive }?.contentOrNull
+            }.filter { it.isNotBlank() && it != skipVideoId }.distinct()
+            for (youtubeId in youtubeIds) {
+                try {
+                    return resolveYoutube(youtubeId)
+                } catch (e: Exception) {
+                    // Try the next promo.
+                }
+            }
+            null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    // ===== Dailymotion search fallback =====
+
+    private fun resolveViaDailymotionSearch(title: String): TrailerStream? {
+        return try {
+            val query = java.net.URLEncoder.encode("$title trailer", "UTF-8")
+            val body = httpGet(
+                "https://api.dailymotion.com/videos?search=$query" +
+                    "&fields=id,title&limit=5&sort=relevance"
+            ) ?: return null
+            val list = json.parseToJsonElement(body).jsonObject["list"]
+                ?.let { it as? JsonArray } ?: return null
+            for (entry in list) {
+                val id = (entry as? JsonObject)?.get("id")
+                    ?.let { it as? JsonPrimitive }?.contentOrNull ?: continue
+                try {
+                    return resolveDailymotion(id)
+                } catch (e: Exception) {
+                    // Try the next result.
+                }
+            }
+            null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun httpGet(url: String): String? {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", BROWSER_USER_AGENT)
+            .build()
+        return http.newCall(request).execute().use { response ->
+            if (response.isSuccessful) response.body?.string() else null
+        }
+    }
 
     // ===== YouTube =====
 
@@ -92,21 +184,54 @@ object TrailerStreamResolver {
         val version: String,
         val clientNumber: String,
         val userAgent: String,
+        val deviceMake: String? = null,
+        val deviceModel: String? = null,
+        val osName: String? = null,
+        val osVersion: String? = null,
+        val androidSdkVersion: Int? = null,
     )
 
     private val youtubeClients = listOf(
+        // ANDROID_VR is the most reliable client right now: it still
+        // returns plain progressive URLs without a PO token or a
+        // sign-in wall on most videos.
+        Client(
+            name = "ANDROID_VR",
+            version = "1.60.19",
+            clientNumber = "28",
+            userAgent = "com.google.android.apps.youtube.vr.oculus/1.60.19 " +
+                "(Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+            deviceMake = "Oculus",
+            deviceModel = "Quest 3",
+            osName = "Android",
+            osVersion = "12L",
+            androidSdkVersion = 32,
+        ),
+        Client(
+            name = "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+            version = "2.0",
+            clientNumber = "85",
+            userAgent = BROWSER_USER_AGENT,
+        ),
         Client(
             name = "ANDROID",
-            version = "19.09.37",
+            version = "20.10.38",
             clientNumber = "3",
-            userAgent = "com.google.android.youtube/19.09.37 (Linux; U; Android 14) gzip",
+            userAgent = "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip",
+            osName = "Android",
+            osVersion = "14",
+            androidSdkVersion = 34,
         ),
         Client(
             name = "IOS",
-            version = "19.09.3",
+            version = "20.10.4",
             clientNumber = "5",
-            userAgent = "com.google.ios.youtube/19.09.3 (iPhone16,2; U; CPU iOS 17_5 " +
+            userAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 17_5 " +
                 "like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
+            deviceMake = "Apple",
+            deviceModel = "iPhone16,2",
+            osName = "iPhone",
+            osVersion = "17.5.1.21F90",
         ),
         Client(
             name = "WEB",
@@ -165,6 +290,11 @@ object TrailerStreamResolver {
                     put("clientVersion", client.version)
                     put("hl", "en")
                     put("gl", "US")
+                    client.deviceMake?.let { put("deviceMake", it) }
+                    client.deviceModel?.let { put("deviceModel", it) }
+                    client.osName?.let { put("osName", it) }
+                    client.osVersion?.let { put("osVersion", it) }
+                    client.androidSdkVersion?.let { put("androidSdkVersion", it) }
                 }
             }
         }.toString()
