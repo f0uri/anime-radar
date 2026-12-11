@@ -36,6 +36,24 @@ class AnimeRepository(
     private val episodeDao = database.episodeDao()
     private val notificationDao = database.notificationDao()
 
+    /**
+     * In-memory copy of every anime the UI has already shown this session.
+     * The details sheet reads it synchronously on open, so tapping any
+     * visible anime shows its content instantly — no DB or network wait,
+     * and no full error screen when the network then fails.
+     */
+    private val memoryCache = java.util.concurrent.ConcurrentHashMap<Int, AnimeEntity>()
+
+    fun cachedAnime(animeId: Int): AnimeEntity? = memoryCache[animeId]
+
+    private fun remember(anime: AnimeEntity) {
+        memoryCache[anime.id] = anime
+    }
+
+    private fun rememberAll(animeList: List<AnimeEntity>) {
+        for (anime in animeList) memoryCache[anime.id] = anime
+    }
+
     // Followed (Following tab) — Room is the followed store
     fun getFollowedAnime(): Flow<List<AnimeEntity>> = animeDao.getFollowed()
 
@@ -44,8 +62,17 @@ class AnimeRepository(
         val existing = watchStatusDao.getByAnimeId(anime.id).first()
         return if (existing != null) {
             watchStatusDao.deleteByAnimeId(anime.id)
+            // Real notifications: cancel this anime's episode alarm now.
+            context?.let {
+                try {
+                    com.f0uri.animeradar.notification.AlarmScheduler.cancelForAnime(it, anime.id)
+                } catch (e: Exception) {
+                    // Best-effort; the periodic sync also reconciles alarms.
+                }
+            }
             false
         } else {
+            remember(anime)
             animeDao.insert(anime)
             watchStatusDao.insert(
                 WatchStatusEntity(
@@ -58,6 +85,15 @@ class AnimeRepository(
                     updatedAt = System.currentTimeMillis()
                 )
             )
+            // Real notifications: schedule the episode alarm immediately,
+            // not at next app start.
+            context?.let {
+                try {
+                    com.f0uri.animeradar.notification.AlarmScheduler.scheduleAllFromDb(it)
+                } catch (e: Exception) {
+                    // Best-effort; the periodic sync also reconciles alarms.
+                }
+            }
             true
         }
     }
@@ -67,6 +103,7 @@ class AnimeRepository(
     // from the DB even when the network then fails (slow connection /
     // AniList rate limit) instead of a full error screen.
     private suspend fun cacheList(result: Result<List<AnimeEntity>>): Result<List<AnimeEntity>> {
+        result.getOrNull()?.let { rememberAll(it) }
         try {
             result.getOrNull()?.let { if (it.isNotEmpty()) animeDao.insertAll(it) }
         } catch (e: Exception) {
@@ -92,6 +129,7 @@ class AnimeRepository(
 
     suspend fun getDaySchedule(fromSec: Long, toSec: Long, page: Int): Result<com.f0uri.animeradar.data.api.DayScheduleResult> {
         val result = anilistClient.getDaySchedule(fromSec, toSec, page)
+        result.getOrNull()?.items?.map { it.anime }?.let { rememberAll(it) }
         try {
             result.getOrNull()?.items?.map { it.anime }?.let {
                 if (it.isNotEmpty()) animeDao.insertAll(it)
@@ -111,20 +149,69 @@ class AnimeRepository(
     suspend fun fetchAnimeById(animeId: Int): Result<AnimeEntity?> {
         return try {
             val result = anilistClient.getAnimeById(animeId).first()
-            result.onSuccess { anime -> anime?.let { animeDao.insert(it) } }
+            result.onSuccess { anime ->
+                anime?.let {
+                    remember(it)
+                    animeDao.insert(it)
+                }
+            }
             result
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    /** Rich details (trailer, characters, relations, similar) for one anime. */
-    suspend fun getMediaDetails(animeId: Int): Result<com.f0uri.animeradar.data.api.MediaRichDetails> =
-        anilistClient.getMediaDetails(animeId)
+    /**
+     * Rich details (trailer, characters, relations, similar) for one anime.
+     * Similar/related anime are cached as minimal entities (IGNORE, never
+     * overwriting fuller data) so tapping one opens its sheet with content
+     * immediately, then the network refresh fills the rest.
+     */
+    suspend fun getMediaDetails(animeId: Int): Result<com.f0uri.animeradar.data.api.MediaRichDetails> {
+        val result = anilistClient.getMediaDetails(animeId)
+        try {
+            result.getOrNull()?.let { details ->
+                val minimal = (details.similar.map { Triple(it.id, it.title, it.coverUrl) } +
+                    details.relations.map { Triple(it.id, it.title, it.coverUrl) })
+                    .map { (id, title, coverUrl) ->
+                        AnimeEntity(
+                            id = id,
+                            titleRomaji = title,
+                            titleEnglish = title,
+                            titleNative = title,
+                            coverImageUrl = coverUrl,
+                            bannerImageUrl = null,
+                            description = null,
+                            season = null,
+                            seasonYear = null,
+                            format = null,
+                            status = null,
+                            episodes = null,
+                            duration = null,
+                            startDate = null,
+                            endDate = null,
+                            nextAiringEpisode = null,
+                            nextAiringAt = null,
+                            averageScore = null,
+                            popularity = null,
+                            genres = "",
+                            studios = "",
+                            source = ""
+                        )
+                    }
+                for (anime in minimal) memoryCache.putIfAbsent(anime.id, anime)
+                if (minimal.isNotEmpty()) animeDao.insertIgnoreAll(minimal)
+            }
+        } catch (e: Exception) {
+            // Best-effort cache only.
+        }
+        return result
+    }
 
     /** Browse: one page of the huge library (popularity order, optional season). */
     suspend fun getBrowsePage(page: Int, season: String?, seasonYear: Int?): Result<com.f0uri.animeradar.data.api.BrowsePageResult> {
         val result = anilistClient.getBrowsePage(page, season, seasonYear)
+        result.getOrNull()?.items?.let { rememberAll(it) }
         try {
             result.getOrNull()?.items?.let {
                 if (it.isNotEmpty()) animeDao.insertAll(it)
@@ -157,6 +244,7 @@ class AnimeRepository(
         val result = anilistClient.getTrendingPage(page).mapCatching { list ->
             list.randomOrNull() ?: throw Exception("لا توجد نتائج")
         }
+        result.getOrNull()?.let { remember(it) }
         try {
             result.getOrNull()?.let { animeDao.insert(it) }
         } catch (e: Exception) {
