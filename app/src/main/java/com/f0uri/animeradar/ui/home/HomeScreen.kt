@@ -54,7 +54,9 @@ import com.f0uri.animeradar.ui.common.SectionTitle
 import com.f0uri.animeradar.ui.common.formatLabel
 import com.f0uri.animeradar.ui.common.statusLabel
 import com.f0uri.animeradar.ui.common.timeUntilText
+import com.f0uri.animeradar.ui.theme.NaghmaCard
 import com.f0uri.animeradar.ui.theme.naghmaColors
+import com.f0uri.animeradar.ui.theme.tapClickable
 import androidx.compose.ui.res.stringResource
 import com.f0uri.animeradar.R
 
@@ -64,7 +66,8 @@ fun HomeScreen(
     isDarkTheme: Boolean,
     onThemeToggle: () -> Unit,
     onSettingsClick: () -> Unit,
-    onAnimeClick: (Int) -> Unit
+    onAnimeClick: (Int) -> Unit,
+    onBrowseClick: () -> Unit
 ) {
     val trending by viewModel.trending.collectAsState()
     val upcoming by viewModel.upcoming.collectAsState()
@@ -369,6 +372,10 @@ fun HomeScreen(
                             onAnimeClick = onAnimeClick
                         )
                     }
+                    // Browse all: entry to the huge library + seasons.
+                    item {
+                        BrowseAllRow(onClick = onBrowseClick)
+                    }
                 }
             }
         }
@@ -382,6 +389,46 @@ fun HomeScreen(
             onClear = { viewModel.clearFilter() }
         )
     }
+    }
+}
+
+/** Entry to the huge library: full-width card at the end of Home. */
+@Composable
+private fun BrowseAllRow(onClick: () -> Unit) {
+    val colors = naghmaColors()
+    NaghmaCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .tapClickable { onClick() }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.browse_all_title),
+                    color = colors.ink,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 17.sp
+                )
+                Text(
+                    text = stringResource(R.string.browse_all_subtitle),
+                    color = colors.mute,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+            IosChip(
+                text = stringResource(R.string.view_all),
+                selected = false,
+                onClick = onClick
+            )
+        }
     }
 }
 
