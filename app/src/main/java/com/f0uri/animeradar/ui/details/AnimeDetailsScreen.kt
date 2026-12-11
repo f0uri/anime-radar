@@ -377,16 +377,22 @@ private fun SheetContent(
             }
         SectionTitle(stringResource(R.string.trailer))
         // Inline player: tapping play swaps the thumbnail for the player
-        // in the same place — no dialog popping out.
+        // in the same place — no dialog popping out. The playing state is
+        // NOT clipped: clipping the WebView's video surface leaves audio
+        // playing behind a black screen.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color.Black)
                 .then(
-                    if (!showTrailer) Modifier.tapClickable { showTrailer = true }
-                    else Modifier
+                    if (!showTrailer) {
+                        Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color.Black)
+                            .tapClickable { showTrailer = true }
+                    } else {
+                        Modifier.background(Color.Black)
+                    }
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -863,6 +869,9 @@ private fun TrailerWebPlayer(videoId: String, site: String?, modifier: Modifier 
         factory = { ctx ->
             WebView(ctx).apply {
                 setBackgroundColor(android.graphics.Color.BLACK)
+                // Hardware layer so the video surface composites instead
+                // of leaving audio behind a black screen.
+                setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
