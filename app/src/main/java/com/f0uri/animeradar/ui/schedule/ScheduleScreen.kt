@@ -86,12 +86,15 @@ fun ScheduleScreen(
         )
 
         // Day strip: 7 days from today, first one labelled «اليوم» —
-        // pill chips (reference IosChip shape), selected in red.
+        // pill chips (reference IosChip shape), selected in red. Solid
+        // background bar so scrolled episodes slide cleanly under it
+        // instead of visually colliding with the floating circles.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(colors.bg)
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 20.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             days.forEachIndexed { index, date ->
@@ -182,7 +185,7 @@ fun ScheduleScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(episodes.size) { index ->
