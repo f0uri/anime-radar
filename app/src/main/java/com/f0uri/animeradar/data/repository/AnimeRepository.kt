@@ -1,4 +1,6 @@
 package com.f0uri.animeradar.data.repository
+import android.content.Context
+import com.f0uri.animeradar.R
 import com.f0uri.animeradar.data.db.NotificationType
 
 import com.f0uri.animeradar.data.api.AniListApiClient
@@ -23,7 +25,9 @@ class AnimeRepository(
     private val database: AnimeDatabase,
     private val anilistClient: AniListApiClient,
     private val jikanClient: JikanApiClient,
-    private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+    /** Optional: when set, stored notification messages are localized; otherwise Arabic. */
+    private val context: Context? = null
 ) {
     
     // Anime DAO
@@ -257,7 +261,8 @@ class AnimeRepository(
                         animeId = episode.animeId,
                         episodeNumber = episode.episodeNumber,
                         title = it.titleRomaji,
-                        message = "تم إصدار الحلقة ${episode.episodeNumber} من ${it.titleRomaji}",
+                        message = context?.getString(R.string.episode_aired_msg, episode.episodeNumber, it.titleRomaji)
+                            ?: "تم إصدار الحلقة ${episode.episodeNumber} من ${it.titleRomaji}",
                         type = NotificationType.EPISODE_RELEASED
                     )
                     notificationDao.insert(notification)
@@ -283,7 +288,8 @@ class AnimeRepository(
                             animeId = episode.animeId,
                             episodeNumber = episode.episodeNumber,
                             title = it.titleRomaji,
-                            message = "الحلقة ${episode.episodeNumber} من ${it.titleRomaji} متوقعة قريباً",
+                            message = context?.getString(R.string.episode_expected_msg, episode.episodeNumber, it.titleRomaji)
+                                ?: "الحلقة ${episode.episodeNumber} من ${it.titleRomaji} متوقعة قريباً",
                             type = NotificationType.EPISODE_EXPECTED
                         )
                         notificationDao.insert(notification)
