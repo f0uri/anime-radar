@@ -57,8 +57,14 @@ class AnimeDetailsViewModel(
     val richDetails: StateFlow<com.f0uri.animeradar.data.api.MediaRichDetails?> = _richDetails
 
     init {
+        // Instant content: if the UI already showed this anime (home,
+        // schedule, browse, similar…), start from that copy synchronously.
+        // The DB flow and the network refresh then update it in place.
+        _anime.value = repository.cachedAnime(animeId)
         viewModelScope.launch {
-            repository.getAnimeById(animeId).collect { _anime.value = it }
+            repository.getAnimeById(animeId).collect { cached ->
+                if (cached != null) _anime.value = cached
+            }
         }
         viewModelScope.launch {
             repository.getWatchStatus(animeId).collect { _isFollowed.value = it != null }
@@ -117,8 +123,16 @@ class AnimeDetailsViewModel(
         viewModelScope.launch {
             try {
                 _isLoading.value = true
-                val result = repository.fetchAnimeById(animeId)
+                var result = repository.fetchAnimeById(animeId)
+                // One delayed retry: a rate-limit or a weak-signal moment
+                // must not turn into a full error screen.
                 if (result.isFailure && _anime.value == null) {
+                    kotlinx.coroutines.delay(3000)
+                    result = repository.fetchAnimeById(animeId)
+                }
+                if (result.isSuccess) {
+                    _error.value = null
+                } else if (_anime.value == null) {
                     _error.value = "تعذر الاتصال بالخادم"
                 }
             } catch (e: Exception) {

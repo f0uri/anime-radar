@@ -850,9 +850,11 @@ private fun TrailerPlayerDialog(videoId: String, onDismiss: () -> Unit) {
                 factory = { ctx ->
                     WebView(ctx).apply {
                         settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.mediaPlaybackRequiresUserGesture = false
                         webChromeClient = WebChromeClient()
                         webViewClient = WebViewClient()
-                        loadUrl("https://www.youtube-nocookie.com/embed/$videoId?autoplay=1&rel=0")
+                        loadUrl("https://www.youtube-nocookie.com/embed/$videoId?autoplay=1&rel=0&playsinline=1")
                     }
                 },
                 modifier = Modifier.matchParentSize(),
