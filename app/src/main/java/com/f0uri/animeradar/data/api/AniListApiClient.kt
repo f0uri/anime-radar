@@ -430,7 +430,7 @@ class AniListApiClient(private val client: OkHttpClient) {
                     entry.media != null && entry.airingAt != null && entry.episode != null &&
                         !(entry.media!!.isAdult)
                 }
-                .map { AiringScheduleItem(entry.airingAt!!, entry.episode!!, convertToEntity(entry.media!!)) }
+                .map { entry -> AiringScheduleItem(entry.airingAt!!, entry.episode!!, convertToEntity(entry.media!!)) }
             Result.success(DayScheduleResult(items, pageData?.pageInfo?.hasNextPage ?: false))
         } catch (e: Exception) {
             Result.failure(e)
