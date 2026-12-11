@@ -41,6 +41,7 @@ class ScheduleViewModel(private val repository: AnimeRepository) : ViewModel() {
     val followedIds: StateFlow<Set<Int>> = _followedIds
 
     private val pageByDay = mutableMapOf<Int, Int>()
+    private val loadingMoreDays = mutableSetOf<Int>()
 
     init {
         rebuildDays()
@@ -67,7 +68,14 @@ class ScheduleViewModel(private val repository: AnimeRepository) : ViewModel() {
     }
 
     fun loadDay(index: Int, loadMore: Boolean = false) {
+        if (loadMore) {
+            // Unlimited schedule: auto load-more must not double-fire.
+            if (loadingMoreDays.contains(index)) return
+            if (_hasMoreByDay.value[index] != true) return
+            loadingMoreDays.add(index)
+        }
         viewModelScope.launch {
+            try {
             if (!loadMore) {
                 if (_episodesByDay.value.containsKey(index)) return@launch
                 _isLoading.value = true
@@ -85,6 +93,9 @@ class ScheduleViewModel(private val repository: AnimeRepository) : ViewModel() {
                 if (!loadMore) _error.value = "تعذر الاتصال بالخادم"
             }
             _isLoading.value = false
+            } finally {
+                loadingMoreDays.remove(index)
+            }
         }
     }
 

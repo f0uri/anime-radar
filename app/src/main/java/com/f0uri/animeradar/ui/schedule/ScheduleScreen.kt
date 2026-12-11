@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -78,7 +79,7 @@ fun ScheduleScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(top = 30.dp, bottom = 140.dp)
+            .padding(top = 30.dp)
     ) {
         ScreenHeader(
             title = stringResource(R.string.tab_schedule),
@@ -199,7 +200,10 @@ fun ScheduleScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp),
+                    // Bottom padding inside the list (like Home/Library):
+                    // episodes scroll right down behind the floating tab
+                    // bar instead of being cut by a dead black zone above it.
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 140.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(episodes, key = { "${it.anime.id}-${it.episode}" }) { item ->
@@ -248,6 +252,12 @@ fun ScheduleScreen(
                     }
                     if (hasMore) {
                         item {
+                            // Unlimited schedule: reaching the end loads
+                            // the next page automatically; the chip stays
+                            // as a manual retry if a load fails.
+                            LaunchedEffect(episodes.size) {
+                                viewModel.loadDay(selectedDayIndex, loadMore = true)
+                            }
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
