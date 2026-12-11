@@ -376,44 +376,50 @@ private fun SheetContent(
                 "https://www.dailymotion.com/thumbnail/video/$trailerId"
             }
         SectionTitle(stringResource(R.string.trailer))
+        // Inline player: tapping play swaps the thumbnail for the player
+        // in the same place — no dialog popping out.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .clip(RoundedCornerShape(20.dp))
-                .background(colors.fill)
-                .tapClickable { showTrailer = true },
+                .background(Color.Black)
+                .then(
+                    if (!showTrailer) Modifier.tapClickable { showTrailer = true }
+                    else Modifier
+                ),
             contentAlignment = Alignment.Center
         ) {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(thumbUrl)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = stringResource(R.string.trailer),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize()
-            )
-            Box(
-                modifier = Modifier
-                    .size(60.dp)
-                    .background(Color(0x73000000), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.PlayArrow,
-                    contentDescription = stringResource(R.string.play_trailer),
-                    tint = Color.White,
-                    modifier = Modifier.size(32.dp)
+            if (showTrailer) {
+                TrailerWebPlayer(
+                    videoId = trailerId,
+                    site = trailerSite,
+                    modifier = Modifier.matchParentSize()
                 )
+            } else {
+                AsyncImage(
+                    model = ImageRequest.Builder(LocalContext.current)
+                        .data(thumbUrl)
+                        .crossfade(true)
+                        .build(),
+                    contentDescription = stringResource(R.string.trailer),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .size(60.dp)
+                        .background(Color(0x73000000), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = stringResource(R.string.play_trailer),
+                        tint = Color.White,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
             }
-        }
-        if (showTrailer) {
-            TrailerPlayerDialog(
-                videoId = trailerId,
-                site = trailerSite,
-                onDismiss = { showTrailer = false }
-            )
         }
     }
 
@@ -842,98 +848,87 @@ private fun RelationRow(related: RelatedAnime, isFirst: Boolean, onClick: () -> 
 }
 
 /**
- * In-app trailer player (YouTube nocookie / Dailymotion embed, no API key).
+ * Inline in-app trailer player (YouTube nocookie / Dailymotion embed,
+ * no API key). Plays in the thumbnail's place — no dialog.
  *
  * The embed is loaded as an iframe page with a real base URL: loading the
  * embed URL directly sends no Referer/origin and YouTube answers with
  * error 153 («خطأ في إعدادات مشغّل الفيديو») plus a "watch on YouTube"
- * button. With the iframe + base URL it plays inside the app.
+ * button. html/body/iframe are sized to fill the box so the player
+ * actually renders instead of a black screen.
  */
 @Composable
-private fun TrailerPlayerDialog(videoId: String, site: String?, onDismiss: () -> Unit) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            dismissOnBackPress = true,
-            dismissOnClickOutside = true,
-            usePlatformDefaultWidth = false
-        )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color.Black)
-        ) {
-            AndroidView(
-                factory = { ctx ->
-                    WebView(ctx).apply {
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.mediaPlaybackRequiresUserGesture = false
-                        // Never leave the app: no new windows, and any
-                        // "watch on YouTube" navigation is blocked below.
-                        settings.setSupportMultipleWindows(false)
-                        settings.javaScriptCanOpenWindowsAutomatically = false
-                        webChromeClient = WebChromeClient()
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(
-                                view: WebView?,
-                                request: WebResourceRequest?
-                            ): Boolean {
-                                val url = request?.url?.toString() ?: return true
-                                val allowed = url.contains("youtube-nocookie.com") ||
-                                    url.contains("youtube.com/embed") ||
-                                    url.contains("youtube.com/s/") ||
-                                    url.contains("youtube.com/youtubei/") ||
-                                    url.contains("googlevideo.com") ||
-                                    url.contains("ytimg.com") ||
-                                    url.contains("gstatic.com") ||
-                                    url.contains("dailymotion.com") ||
-                                    url.contains("dmcdn.net") ||
-                                    url.startsWith("data:") ||
-                                    url.startsWith("blob:") ||
-                                    url.startsWith("about:")
-                                // Block everything else (watch pages,
-                                // intent://, market://…) so the trailer
-                                // always stays inside the app.
-                                return !allowed
-                            }
-                        }
-                        val embedUrl = if (site == "dailymotion") {
-                            "https://www.dailymotion.com/embed/video/$videoId?autoplay=1"
-                        } else {
-                            "https://www.youtube-nocookie.com/embed/$videoId" +
-                                "?autoplay=1&rel=0&playsinline=1&modestbranding=1"
-                        }
-                        val html = """
-                            <html><head>
-                            <meta name="viewport" content="width=device-width, initial-scale=1">
-                            </head><body style="margin:0;padding:0;background:#000">
-                            <iframe width="100%" height="100%" src="$embedUrl"
-                              frameborder="0"
-                              allow="autoplay; encrypted-media; picture-in-picture"
-                              allowfullscreen></iframe>
-                            </body></html>
-                        """.trimIndent()
-                        loadDataWithBaseURL(
-                            "https://www.youtube-nocookie.com",
-                            html,
-                            "text/html",
-                            "utf-8",
-                            null
-                        )
+private fun TrailerWebPlayer(videoId: String, site: String?, modifier: Modifier = Modifier) {
+    AndroidView(
+        factory = { ctx ->
+            WebView(ctx).apply {
+                setBackgroundColor(android.graphics.Color.BLACK)
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mediaPlaybackRequiresUserGesture = false
+                settings.loadWithOverviewMode = true
+                settings.useWideViewPort = true
+                // Never leave the app: no new windows, and any
+                // "watch on YouTube" navigation is blocked below.
+                settings.setSupportMultipleWindows(false)
+                settings.javaScriptCanOpenWindowsAutomatically = false
+                webChromeClient = WebChromeClient()
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView?,
+                        request: WebResourceRequest?
+                    ): Boolean {
+                        val url = request?.url?.toString() ?: return true
+                        val allowed = url.contains("youtube-nocookie.com") ||
+                            url.contains("youtube.com/embed") ||
+                            url.contains("youtube.com/s/") ||
+                            url.contains("youtube.com/youtubei/") ||
+                            url.contains("googlevideo.com") ||
+                            url.contains("ytimg.com") ||
+                            url.contains("gstatic.com") ||
+                            url.contains("dailymotion.com") ||
+                            url.contains("dmcdn.net") ||
+                            url.startsWith("data:") ||
+                            url.startsWith("blob:") ||
+                            url.startsWith("about:")
+                        // Block everything else (watch pages,
+                        // intent://, market://…) so the trailer
+                        // always stays inside the app.
+                        return !allowed
                     }
-                },
-                modifier = Modifier.matchParentSize(),
-                onRelease = { webView ->
-                    webView.stopLoading()
-                    webView.destroy()
                 }
-            )
+                val embedUrl = if (site == "dailymotion") {
+                    "https://www.dailymotion.com/embed/video/$videoId?autoplay=1"
+                } else {
+                    "https://www.youtube-nocookie.com/embed/$videoId" +
+                        "?autoplay=1&rel=0&playsinline=1&modestbranding=1"
+                }
+                val html = """
+                    <html><head>
+                    <meta name="viewport" content="width=device-width, initial-scale=1">
+                    <style>
+                      html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
+                      iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}
+                    </style>
+                    </head><body>
+                    <iframe src="$embedUrl"
+                      allow="autoplay; encrypted-media; picture-in-picture"
+                      allowfullscreen></iframe>
+                    </body></html>
+                """.trimIndent()
+                loadDataWithBaseURL(
+                    "https://www.youtube-nocookie.com",
+                    html,
+                    "text/html",
+                    "utf-8",
+                    null
+                )
+            }
+        },
+        modifier = modifier,
+        onRelease = { webView ->
+            webView.stopLoading()
+            webView.destroy()
         }
-    }
+    )
 }
-
