@@ -59,6 +59,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -852,9 +853,34 @@ private fun TrailerPlayerDialog(videoId: String, onDismiss: () -> Unit) {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.mediaPlaybackRequiresUserGesture = false
+                        // Never leave the app: no new windows, and any
+                        // "watch on YouTube" navigation is blocked below.
+                        settings.setSupportMultipleWindows(false)
+                        settings.javaScriptCanOpenWindowsAutomatically = false
                         webChromeClient = WebChromeClient()
-                        webViewClient = WebViewClient()
-                        loadUrl("https://www.youtube-nocookie.com/embed/$videoId?autoplay=1&rel=0&playsinline=1")
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                request: WebResourceRequest?
+                            ): Boolean {
+                                val url = request?.url?.toString() ?: return true
+                                val allowed = url.contains("youtube-nocookie.com") ||
+                                    url.contains("youtube.com/embed") ||
+                                    url.contains("youtube.com/s/") ||
+                                    url.contains("youtube.com/youtubei/") ||
+                                    url.contains("googlevideo.com") ||
+                                    url.contains("ytimg.com") ||
+                                    url.contains("gstatic.com") ||
+                                    url.startsWith("data:") ||
+                                    url.startsWith("blob:") ||
+                                    url.startsWith("about:")
+                                // Block everything else (watch pages,
+                                // intent://, market://…) so the trailer
+                                // always stays inside the app.
+                                return !allowed
+                            }
+                        }
+                        loadUrl("https://www.youtube-nocookie.com/embed/$videoId?autoplay=1&rel=0&playsinline=1&modestbranding=1")
                     }
                 },
                 modifier = Modifier.matchParentSize(),
