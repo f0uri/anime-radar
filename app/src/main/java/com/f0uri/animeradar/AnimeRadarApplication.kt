@@ -4,9 +4,12 @@ import android.app.Application
 import android.content.Context
 import com.f0uri.animeradar.util.LocaleHelper
 import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.ImageLoader
 import okhttp3.OkHttpClient
+import okio.Path.Companion.toOkioPath
 
 class AnimeRadarApplication : Application() {
 
@@ -29,6 +32,20 @@ class AnimeRadarApplication : Application() {
             ImageLoader.Builder(it)
                 .components {
                     add(OkHttpNetworkFetcherFactory(okHttpClient))
+                }
+                // Smooth scrolling on slow connections: generous memory
+                // cache for poster rails + a big disk cache so posters
+                // are not re-downloaded every session.
+                .memoryCache {
+                    MemoryCache.Builder()
+                        .maxSizePercent(it, 0.25)
+                        .build()
+                }
+                .diskCache {
+                    DiskCache.Builder()
+                        .directory(it.cacheDir.resolve("image_cache").toOkioPath())
+                        .maxSizeBytes(250L * 1024 * 1024)
+                        .build()
                 }
                 .build()
         }
