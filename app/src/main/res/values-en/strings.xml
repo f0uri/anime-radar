@@ -272,4 +272,5 @@
     <string name="browse_all_title">Browse all anime</string>
     <string name="browse_all_subtitle">A huge library of all anime and their seasons</string>
     <string name="browse_end">That\'s all the results</string>
+    <string name="category_all">All</string>
 </resources>
