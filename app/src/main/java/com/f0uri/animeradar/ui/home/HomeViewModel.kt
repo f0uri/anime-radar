@@ -18,19 +18,16 @@ data class AnimeFilter(
     val studio: String = ""
 )
 
+/** Home grid categories (chips above the endless grid). */
+enum class HomeCategory { ALL, AIRING, UPCOMING, TOP }
+
 class HomeViewModel(private val repository: AnimeRepository) : ViewModel() {
 
-    private val _trending = MutableStateFlow<List<AnimeEntity>>(emptyList())
-    val trending: StateFlow<List<AnimeEntity>> = _trending
+    private val _category = MutableStateFlow(HomeCategory.ALL)
+    val category: StateFlow<HomeCategory> = _category
 
-    private val _upcoming = MutableStateFlow<List<AnimeEntity>>(emptyList())
-    val upcoming: StateFlow<List<AnimeEntity>> = _upcoming
-
-    private val _topScored = MutableStateFlow<List<AnimeEntity>>(emptyList())
-    val topScored: StateFlow<List<AnimeEntity>> = _topScored
-
-    private val _oldAnime = MutableStateFlow<List<AnimeEntity>>(emptyList())
-    val oldAnime: StateFlow<List<AnimeEntity>> = _oldAnime
+    private val _gridItems = MutableStateFlow<List<AnimeEntity>>(emptyList())
+    val gridItems: StateFlow<List<AnimeEntity>> = _gridItems
 
     private val _searchResults = MutableStateFlow<List<AnimeEntity>>(emptyList())
     val searchResults: StateFlow<List<AnimeEntity>> = _searchResults
@@ -60,17 +57,12 @@ class HomeViewModel(private val repository: AnimeRepository) : ViewModel() {
     val isFiltering: StateFlow<Boolean> = _isFiltering
 
     private var searchJob: Job? = null
+    private var gridJob: Job? = null
 
-    // Unlimited home sections: each section pages endlessly as the user
-    // scrolls its rail/list (page counters + in-flight guards).
-    private var trendingPage = 1
-    private var upcomingPage = 1
-    private var topScoredPage = 1
-    private var oldAnimePage = 1
-    private var loadingMoreTrending = false
-    private var loadingMoreUpcoming = false
-    private var loadingMoreTopScored = false
-    private var loadingMoreOldAnime = false
+    // Endless grid: current page + in-flight/end guards.
+    private var gridPage = 1
+    private var loadingMoreGrid = false
+    private var gridHasNext = true
 
     init {
         loadHome()
@@ -81,27 +73,73 @@ class HomeViewModel(private val repository: AnimeRepository) : ViewModel() {
         }
     }
 
-    fun loadHome() {
-        viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
-            trendingPage = 1
-            upcomingPage = 1
-            topScoredPage = 1
-            oldAnimePage = 1
-            val trendingResult = repository.getHomeAiringTrending()
-            val upcomingResult = repository.getHomeUpcoming()
-            val topResult = repository.getHomeTopScored()
-            val oldResult = repository.getHomeOldAnime()
-            trendingResult.onSuccess { _trending.value = it }
-            upcomingResult.onSuccess { _upcoming.value = it }
-            topResult.onSuccess { _topScored.value = it }
-            oldResult.onSuccess { _oldAnime.value = it }
-            if (_trending.value.isEmpty() && _upcoming.value.isEmpty() && _topScored.value.isEmpty() && _oldAnime.value.isEmpty()) {
+    fun loadHome() = loadCategory(_category.value)
+
+    fun selectCategory(category: HomeCategory) {
+        if (category == _category.value && _gridItems.value.isNotEmpty()) return
+        _category.value = category
+        loadCategory(category)
+    }
+
+    private fun loadCategory(category: HomeCategory) {
+        gridJob?.cancel()
+        gridPage = 1
+        gridHasNext = true
+        loadingMoreGrid = false
+        _gridItems.value = emptyList()
+        _isLoading.value = true
+        _error.value = null
+        gridJob = viewModelScope.launch {
+            val result = fetchGridPage(category, 1)
+            if (_category.value != category) return@launch
+            result.onSuccess { (items, hasNext) ->
+                _gridItems.value = items
+                gridHasNext = hasNext
+            }.onFailure {
                 _error.value = "تعذر الاتصال بالخادم"
             }
             _isLoading.value = false
         }
+    }
+
+    /** Appends the next grid page (unlimited scrolling). */
+    fun loadMoreGrid() {
+        if (loadingMoreGrid || _isLoading.value || !gridHasNext) return
+        loadingMoreGrid = true
+        val category = _category.value
+        val nextPage = gridPage + 1
+        viewModelScope.launch {
+            try {
+                val result = fetchGridPage(category, nextPage)
+                if (_category.value != category) return@launch
+                result.onSuccess { (items, hasNext) ->
+                    if (items.isNotEmpty()) {
+                        gridPage = nextPage
+                        _gridItems.value =
+                            (_gridItems.value + items).distinctBy { it.id }
+                    }
+                    gridHasNext = hasNext && items.isNotEmpty()
+                }
+            } catch (e: Exception) {
+                // Keep what is already shown; next scroll retries.
+            } finally {
+                loadingMoreGrid = false
+            }
+        }
+    }
+
+    private suspend fun fetchGridPage(
+        category: HomeCategory,
+        page: Int
+    ): Result<Pair<List<AnimeEntity>, Boolean>> = when (category) {
+        HomeCategory.ALL -> repository.getBrowsePage(page, null, null)
+            .map { it.items to it.hasNextPage }
+        HomeCategory.AIRING -> repository.getHomeAiringTrending(page)
+            .map { it to it.isNotEmpty() }
+        HomeCategory.UPCOMING -> repository.getHomeUpcoming(page)
+            .map { it to it.isNotEmpty() }
+        HomeCategory.TOP -> repository.getHomeTopScored(page)
+            .map { it to it.isNotEmpty() }
     }
 
     fun onSearchQueryChange(query: String) {
@@ -169,73 +207,4 @@ class HomeViewModel(private val repository: AnimeRepository) : ViewModel() {
     }
 
     fun refresh() = loadHome()
-
-    /** Appends the next page of a home section (unlimited scrolling). */
-    private fun loadMoreSection(
-        isLoading: () -> Boolean,
-        setLoading: (Boolean) -> Unit,
-        nextPage: () -> Int,
-        advancePage: () -> Unit,
-        fetch: suspend (Int) -> Result<List<AnimeEntity>>,
-        current: () -> List<AnimeEntity>,
-        append: (List<AnimeEntity>) -> Unit
-    ) {
-        if (isLoading() || _isLoading.value) return
-        setLoading(true)
-        viewModelScope.launch {
-            try {
-                val result = fetch(nextPage())
-                result.onSuccess { more ->
-                    if (more.isNotEmpty()) {
-                        advancePage()
-                        append((current() + more).distinctBy { it.id })
-                    }
-                }
-            } catch (e: Exception) {
-                // Keep what is already shown; next scroll retries.
-            } finally {
-                setLoading(false)
-            }
-        }
-    }
-
-    fun loadMoreTrending() = loadMoreSection(
-        isLoading = { loadingMoreTrending },
-        setLoading = { loadingMoreTrending = it },
-        nextPage = { trendingPage + 1 },
-        advancePage = { trendingPage++ },
-        fetch = { repository.getHomeAiringTrending(it) },
-        current = { _trending.value },
-        append = { _trending.value = it }
-    )
-
-    fun loadMoreUpcoming() = loadMoreSection(
-        isLoading = { loadingMoreUpcoming },
-        setLoading = { loadingMoreUpcoming = it },
-        nextPage = { upcomingPage + 1 },
-        advancePage = { upcomingPage++ },
-        fetch = { repository.getHomeUpcoming(it) },
-        current = { _upcoming.value },
-        append = { _upcoming.value = it }
-    )
-
-    fun loadMoreTopScored() = loadMoreSection(
-        isLoading = { loadingMoreTopScored },
-        setLoading = { loadingMoreTopScored = it },
-        nextPage = { topScoredPage + 1 },
-        advancePage = { topScoredPage++ },
-        fetch = { repository.getHomeTopScored(it) },
-        current = { _topScored.value },
-        append = { _topScored.value = it }
-    )
-
-    fun loadMoreOldAnime() = loadMoreSection(
-        isLoading = { loadingMoreOldAnime },
-        setLoading = { loadingMoreOldAnime = it },
-        nextPage = { oldAnimePage + 1 },
-        advancePage = { oldAnimePage++ },
-        fetch = { repository.getHomeOldAnime(it) },
-        current = { _oldAnime.value },
-        append = { _oldAnime.value = it }
-    )
 }
