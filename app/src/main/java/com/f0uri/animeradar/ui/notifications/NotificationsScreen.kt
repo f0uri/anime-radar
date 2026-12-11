@@ -40,8 +40,6 @@ import com.f0uri.animeradar.ui.theme.NaghmaCard
 import com.f0uri.animeradar.ui.theme.NaghmaEmptyState
 import com.f0uri.animeradar.ui.theme.NaghmaLoading
 import com.f0uri.animeradar.ui.theme.naghmaColors
-import androidx.compose.ui.res.stringResource
-import com.f0uri.animeradar.R
 
 @Composable
 fun NotificationsScreen(
